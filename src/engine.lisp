@@ -353,17 +353,23 @@ Spaces courier are adapters; this s-expression IS the payload."
                    when (pair-compatible-p a b)
                      do (multiple-value-bind (score axis-scores)
                             (score-pair a b config)
-                          ;; Canonical pair order at the single write site.
-                          ;; No triggers, no magic: one string<.
-                          (let* ((swap (string> (twin-id a) (twin-id b)))
-                                 (ta (if swap b a))
-                                 (tb (if swap a b)))
-                            (push (list :twin-a (twin-id ta)
-                                        :twin-b (twin-id tb)
-                                        :score score
-                                        :findings (generate-findings
-                                                   a b axis-scores config))
-                                  matches)))))
+                          ;; No shared observed axis -> no evidence -> not
+                          ;; a match. Emitting it would ship zero findings,
+                          ;; and every match ships >= 1 (a blank schedule is
+                          ;; a lie). Run 79c5bdbd (2026-07-12) shipped 153
+                          ;; of these before this guard existed.
+                          (when axis-scores
+                            ;; Canonical pair order at the single write site.
+                            ;; No triggers, no magic: one string<.
+                            (let* ((swap (string> (twin-id a) (twin-id b)))
+                                   (ta (if swap b a))
+                                   (tb (if swap a b)))
+                              (push (list :twin-a (twin-id ta)
+                                          :twin-b (twin-id tb)
+                                          :score score
+                                          :findings (generate-findings
+                                                     a b axis-scores config))
+                                    matches))))))
     (list :contract-version 1
           :run-id run-id
           :matrix-versions *matrix-versions*
