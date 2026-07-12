@@ -97,7 +97,7 @@ Prolog/rules engine; embedding categoricals; pgvector in the MVP loop; BEFORE IN
 - `runs` carries `config_snapshot` + `matrix_versions` JSONB; `run_twins` freezes the pool — every historical run bit-for-bit replayable.
 
 ## History
-The previous architecture (13-rule engine, pgvector ANN, hunchentoot HTTP API) lives on branch `archive/rules-engine` and still runs on the droplet (systemd `lovemotion`, nginx, lovemotion.io TLS) until v0's adapters replace it. Don't build on it. Since 2026-07-10 nginx serves `site/` at `/` and proxies only `/v1/*` + `/admin/*` to the old API (:8080); redeploy with `deploy/deploy-site.sh`.
+The previous architecture (13-rule engine, pgvector ANN, hunchentoot HTTP API) lives on branch `archive/rules-engine`. It was **retired from the droplet 2026-07-12** (service stopped/disabled, unit archived in gitignored `backups/`, nginx proxy blocks removed — there is no public API surface anymore; v0's courier replaced it). Don't build on it. nginx serves only `site/` at lovemotion.io; redeploy with `deploy/deploy-site.sh`. Its old DB data was left in place (inert, disk only).
 
 **This working directory IS the production droplet** (`ubuntu-s-1vcpu-1gb-lovemotion-01`, lovemotion.io — confirmed by machine-id 2026-07-10). Dev and prod are one box: `lovemotion_v0` here is the live DB the nightly courier batch feeds. Consequences:
 - **Never run `lovemotion/db-test` or `lovemotion/batch-test` here** — they TRUNCATE the production DB. CI runs them against its own throwaway Postgres; that is the only place they run.

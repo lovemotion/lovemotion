@@ -7,7 +7,7 @@
 #
 # Safe by construction: backs up the live nginx conf, tests with
 # nginx -t before reloading, and rolls the conf back if the test fails.
-# The API (/v1/*, /admin/*) is proxied through unchanged.
+# The rules-engine API was retired 2026-07-12; nothing is proxied.
 set -euo pipefail
 
 HOST="${1:-lovemotion.io}"
@@ -40,4 +40,5 @@ REMOTE
 echo "==> verify"
 curl -sS -o /dev/null -w "landing page:  %{http_code}\n" https://lovemotion.io/
 curl -sS -o /dev/null -w "favicon:       %{http_code}\n" https://lovemotion.io/assets/favicon.ico
-curl -sS -o /dev/null -w "api health:    %{http_code}\n" https://lovemotion.io/v1/health
+# old API retired 2026-07-12 — /v1/* should 404 now
+curl -sS -o /dev/null -w "old api gone:  %{http_code} (want 404)\n" https://lovemotion.io/v1/health
