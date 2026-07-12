@@ -138,8 +138,13 @@
            :ineligible)
           (t :eligible))))
 
-;;; v0 product call: only :eligible twins enter the pool. Whether
-;;; :unassessed twins match on partial data is an open product decision.
+;;; v0 product call (Danny, 2026-07-12): the gate EJECTS, it doesn't
+;;; ADMIT. :ineligible — a confident low-work-ethic read — stays out;
+;;; :unassessed matches on partial data, paying its confidence tax in
+;;; the composite via min(confA, confB). Run 1 forced the decision:
+;;; every real twin arrives unassessed (no work-ethic axis yet,
+;;; confidences below the gate guard), and a pool that demands positive
+;;; proof of eligibility is empty for the whole cold-start phase.
 
 ;;; ---------------------------------------------------------------------
 ;;; Stage 2 — pair dealbreakers
@@ -340,8 +345,8 @@ sort by severity desc then axis score asc, cap at :max-findings."
                                 (run-id "run-local-0"))
   "Contract v1 payload as a plist. Serialization to MessagePack and the
 Spaces courier are adapters; this s-expression IS the payload."
-  (let* ((pool (remove-if-not (lambda (tw) (eq (eligibility tw config) :eligible))
-                              twins))
+  (let* ((pool (remove-if (lambda (tw) (eq (eligibility tw config) :ineligible))
+                          twins))
          (matches '()))
     (loop for (a . rest) on pool
           do (loop for b in rest

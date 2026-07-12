@@ -42,22 +42,42 @@ the :asymmetric-pairing cell annotation. All :watch — no low-band
   '(:contract-version 1
     :run-id "run-local-mixed-0"
     :matrix-versions (:conflict-style 0 :attachment 0)
-    :pool-size 3
+    :pool-size 4
     :matches
-    ((:twin-a "tw_delta" :twin-b "tw_echo" :score 0.7752293
+    ((:twin-a "tw_foxtrot" :twin-b "tw_golf" :score 0.8999999
+      :findings
+      ((:axis :attachment :code :maintenance :detail 0.9 :severity :watch)
+       (:axis :chronotype :code :maintenance :detail 0.9 :severity :watch)))
+     (:twin-a "tw_delta" :twin-b "tw_foxtrot" :score 0.85
+      :findings
+      ((:axis :chronotype :code :maintenance :detail 0.8 :severity :watch)
+       (:axis :attachment :code :maintenance :detail 0.9 :severity :watch)))
+     (:twin-a "tw_echo" :twin-b "tw_foxtrot" :score 0.8317073
+      :findings
+      ((:axis :chronotype :code :maintenance :detail 0.7 :severity :watch)
+       (:axis :attachment :code :maintenance :detail 0.9 :severity :watch)))
+     (:twin-a "tw_delta" :twin-b "tw_echo" :score 0.7752293
       :findings
       ((:axis :humor :code :low-band :detail 0.25 :severity :attention)
        (:axis :conflict-style :code :maintenance :detail 0.6
         :severity :watch)))))
-  "Blessed 2026-07-03 from smoke-test-mixed. Covers what the 1.0-confidence
-golden twins can't: confidence-discounted weights (composite 0.7752293
-= 4.225 / 5.45, every axis weight multiplied by min(confA, confB)),
-an :unassessed exclusion (foxtrot: work ethic 0.20 under the floor but
-confidence 0.50 < gate-min-confidence — excluded as unassessed, NOT
-gated), a dealbreaker veto (golf: family-plans :no against both :yes
-twins — in the pool, matches no one), a :low-band finding outranking
-its own :maintenance finding on the same axis (humor 0.25), and an
-:attention finding sorting before a :watch.")
+  "Blessed 2026-07-03 from smoke-test-mixed; re-blessed 2026-07-12 for
+the pool product call (the gate ejects :ineligible, admits :unassessed
+— Danny, forced by run 1 where every real twin arrived unassessed).
+Covers what the 1.0-confidence golden twins can't: confidence-discounted
+weights (delta x echo 0.7752293 = 4.225 / 5.45, every axis weight
+multiplied by min(confA, confB) — bit-for-bit unchanged from the
+2026-07-03 blessing), an :unassessed ADMISSION (foxtrot: work ethic
+0.20 under the floor but confidence 0.50 < gate-min-confidence — noise,
+so it matches on partial data rather than being excluded), a
+dealbreaker veto (golf: family-plans :no against both :yes twins, but
+not against foxtrot, whose family-plans is unobserved — missing data
+never vetoes), a :low-band finding outranking its own :maintenance
+finding on the same axis (humor 0.25), an :attention finding sorting
+before a :watch, and the sparse-coverage consequence made visible:
+foxtrot's thin-overlap pairs OUTSCORE data-rich delta x echo because
+the composite is a weighted mean over shared observed axes only —
+coverage is not priced in (v2 pile: Life Force composite).")
 
 (defparameter +golden-payload-dealbreakers+
   '(:contract-version 1
