@@ -16,8 +16,11 @@
 ;;;;   * A batch-id already in courier_batches is a no-op (re-uploaded
 ;;;;     or double-listed object); the cursor still advances past it.
 ;;;;   * Two DIFFERENT batches carrying the same (twin, axis, observed-at)
-;;;;     hit the axis_values PK and abort that batch loudly — that is a
-;;;;     producer bug, not something to absorb.
+;;;;     are absorbed: the re-assertion is a no-op (first write wins).
+;;;;     Snapshot-style producers overlap batches routinely — run 1 proved
+;;;;     it (2026-07-12) — so a harmless re-send must never poison the
+;;;;     queue overnight. Deltas are the documented preference; re-sends
+;;;;     are tolerated. The loud-abort posture stays for decode failures.
 
 (defpackage :lovemotion.batch
   (:use :cl)

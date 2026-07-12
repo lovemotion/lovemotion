@@ -134,11 +134,20 @@ is the entire publish — no markers, no manifests."))
 ;;; obviously-correct mapping for exactly that reason.
 ;;; ---------------------------------------------------------------------
 
-(defstruct (spaces-transport (:constructor %make-spaces-transport))
+(defstruct (spaces-transport (:constructor %make-spaces-transport)
+                             (:print-object print-spaces-transport))
   bucket
   endpoint
   region
   credentials)   ; (access-key secret-key) — a zs3-acceptable credential
+
+(defun print-spaces-transport (transport stream)
+  "Never let the credentials reach a printed representation — an SBCL
+backtrace put the live pair into journalctl once (2026-07-12)."
+  (print-unreadable-object (transport stream :type t)
+    (format stream "~a @ ~a"
+            (spaces-transport-bucket transport)
+            (spaces-transport-endpoint transport))))
 
 (defun make-spaces-transport (&key bucket endpoint region access-key secret-key)
   (%make-spaces-transport :bucket bucket

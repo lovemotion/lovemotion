@@ -99,13 +99,17 @@ reads back as NIL so predicate code sees CL truth."
                                (provenance (error "provenance is required"))
                                observed-at)
   "Append one observation. CONFIDENCE has no default on purpose — it must
-never silently become 1.0. OBSERVED-AT defaults to now() in the DB."
+never silently become 1.0. OBSERVED-AT defaults to now() in the DB.
+An identical (twin, axis, observed_at) is the same observation re-stated
+\(snapshot-style producer batches overlap; COURIER.md tolerates it) — the
+re-assertion is a no-op, first write wins."
   (multiple-value-bind (scalar categorical tagset) (lisp-value->columns value)
     (postmodern:query
      "INSERT INTO axis_values
         (twin_id, axis_id, observed_at, scalar_value, categorical_value,
          tagset_value, confidence, provenance)
-      VALUES ($1, $2, coalesce($3::timestamptz, now()), $4, $5, $6, $7, $8)"
+      VALUES ($1, $2, coalesce($3::timestamptz, now()), $4, $5, $6, $7, $8)
+      ON CONFLICT (twin_id, axis_id, observed_at) DO NOTHING"
      twin-id (kw-name axis-id) (or observed-at :null)
      scalar categorical tagset
      confidence (kw-name provenance) :none)))

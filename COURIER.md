@@ -126,6 +126,14 @@ Both directions are MessagePack maps with downcased string keys.
 - Booleans (`must-have-pet`, `pet-allergy`) ride as categorical
   `"true"` / `"false"` rather than adding a fourth kind the DB trio
   doesn't have.
+- **Batches should be deltas**: only observations new since the
+  producer's last shipped batch. Re-sending an observation (same twin,
+  axis, `observed-at`) across different batches is tolerated — the
+  consumer absorbs it as a no-op, first write wins — but it's wasted
+  bytes, and a re-send with a *different* value is silently ignored
+  rather than detected. (Added 2026-07-12 after run 1: snapshot-style
+  batches 1–2 overlapped and aborted the drain; batches ≤3 are
+  snapshots, 4+ are deltas.)
 
 ## Config (environment, adapter-only)
 
