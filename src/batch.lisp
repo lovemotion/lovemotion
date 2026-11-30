@@ -25,7 +25,8 @@
 (defpackage :lovemotion.batch
   (:use :cl)
   (:export #:drain-twin-batches
-           #:courier-batch-run))
+           #:courier-batch-run
+           #:courier-batch-run/retry))
 
 (in-package :lovemotion.batch)
 
@@ -122,3 +123,23 @@ run was skipped."
                 :shipped-key (lovemotion.transport:ship-matches
                               transport payload)))
         (list :drained nil :payload nil :shipped-key nil))))
+
+(defun courier-batch-run/retry (&key (attempts 3) (sleep-seconds 60))
+  "COURIER-BATCH-RUN with retries, for the unattended timer path.
+A transient courier failure (Spaces outage mid-listing killed the
+2026-11-16 16:35Z tick) should not cost a whole night at nightly
+cadence. Retrying the WHOLE run is safe: the drain is idempotent
+(cursor + courier_batches ledger), and a retry after a quiet drain
+skips the run. A failure that survives ATTEMPTS tries still aborts
+loudly with the condition's backtrace — the poison-batch posture is
+unchanged, just not triggered by one bad HTTP response."
+  (loop for attempt from 1 to attempts do
+    (handler-case (return (courier-batch-run))
+      (error (e)
+        (format *error-output*
+                "courier-batch-run: attempt ~d/~d failed: ~a~%"
+                attempt attempts e)
+        (finish-output *error-output*)
+        (when (= attempt attempts)
+          (error e))
+        (sleep sleep-seconds)))))

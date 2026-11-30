@@ -1,24 +1,24 @@
 # /etc/systemd/system/lovemotion-batch.timer
 #
-# Courier batch cadence. DEVELOPMENT SETTING: every 15 minutes — the
-# cursor handshake is pull-based, so cadence is each side's private
-# choice, and a quiet poll is a cheap no-op (drained 0 -> run skipped).
-# Production intent stays nightly/off-hours (03:15 UTC, HeyU drops
-# ~02:00Z) for the 1 GB box and the daily match rhythm — restore the
-# lines below when integration settles (Danny's call, 2026-07-12: the
-# overnight-only handoff was slowing development).
+# Courier batch cadence: nightly/off-hours, 03:15 UTC (HeyU drops
+# ~02:00Z when its shipper is live) — the production setting, restored
+# 2026-11-30 with matching paused (last inbound batch 2026-10-10) and
+# go-live integration settled. The cursor handshake is pull-based, so
+# cadence is each side's private choice, and a quiet poll is a cheap
+# no-op (drained 0 -> run skipped). For the next integration push, the
+# 15-min dev cadence (2026-07-12 .. 2026-11-30) was:
 #
-#   OnCalendar=*-*-* 03:15:00 UTC
-#   RandomizedDelaySec=5m
+#   OnCalendar=*:00/15
+#   RandomizedDelaySec=30
 #
 # Persistent=true replays a missed run after downtime.
 
 [Unit]
-Description=LoveMotion courier batch (dev cadence: every 15 min)
+Description=LoveMotion courier batch (nightly, 03:15 UTC)
 
 [Timer]
-OnCalendar=*:00/15
-RandomizedDelaySec=30
+OnCalendar=*-*-* 03:15:00 UTC
+RandomizedDelaySec=5m
 Persistent=true
 
 [Install]
