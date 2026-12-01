@@ -64,6 +64,31 @@ of now, config table merged over defaults), read-only. Returns
   "Mirrors the order of lovemotion::*dealbreakers*. Diagnostic labels
 only; the engine's list is the truth.")
 
+(defparameter *bench-cast-labels*
+  '(("f13360f0" . "adam")          ("f77ac7a3" . "beth")
+    ("87ed439e" . "beth_far")      ("17eba224" . "evan")
+    ("062b7b34" . "beth_opposite") ("1c408d3d" . "beth_unsure")
+    ("1c9e74c8" . "beth_avoidant") ("36e3cb59" . "adam_allergic")
+    ("a2911f3a" . "beth_cat")      ("3cf44df1" . "adam_explodes")
+    ("8dfa31b1" . "beth_explodes") ("3f0f8282" . "beth_lowwork")
+    ("54d76910" . "beth_drinks")   ("5de2dc4f" . "thin_1")
+    ("bce92cfe" . "thin_2")        ("a6950856" . "adam_anxious")
+    ("c3c7b5df" . "beth_no_children")
+    ("cf5d7c5b" . "cole")          ("dfc0de87" . "dana"))
+  "HeyU matchbench cast: twin-id prefix -> the bench's name for that
+invented person. The bench mints ids with its own key (never the real
+salt), so these are stable while the cast is. Derived 2026-12-01 by
+signature-matching the decoded batch against the roster in HeyU's
+brief, and verified against the engine: the pet/children/substance
+pairs veto exactly as the bench's expectations say. Cosmetic only —
+labels never affect scoring, and the live pool has no labels at all.")
+
+(defun twin-label (twin-id)
+  "The bench's name for TWIN-ID, or the id itself for real twins."
+  (or (cdr (assoc (if (> (length twin-id) 11) (subseq twin-id 3 11) twin-id)
+                  *bench-cast-labels* :test #'string=))
+      twin-id))
+
 (defun veto-counts (pool)
   "How many pairs each dealbreaker rule killed. Reaches into engine
 internals on purpose — this is the inspection tool, not an adapter.
@@ -176,7 +201,7 @@ first — how thin the inputs are, per axis."
                                                  collect (cons id n))
                                            #'> :key #'cdr)
                                      0 (min 5 (hash-table-count per-twin)))
-                        append (list id n)))))
+                        append (list (twin-label id) n)))))
       ;; --- per-pair detail ----------------------------------------------
       (format stream "~%-- pairs by score~@[ (top ~d; :top nil for all)~] --~%"
               (and top (< top (length matches)) top))
@@ -187,7 +212,8 @@ first — how thin the inputs are, per axis."
               (lovemotion:score-pair a b config)
             (declare (ignorable score))
             (format stream "~,3f  ~a x ~a  axes ~d/7~%       [~{~(~a~) ~,2f~^  ~}]~%       findings: ~{~(~a~)(~(~a~))~^ ~}~%"
-                    (getf m :score) (getf m :twin-a) (getf m :twin-b)
+                    (getf m :score)
+                    (twin-label (getf m :twin-a)) (twin-label (getf m :twin-b))
                     (length axis-scores)
                     (loop for (axis-id . s) in axis-scores
                           append (list axis-id s))
