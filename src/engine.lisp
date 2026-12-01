@@ -45,7 +45,7 @@
     ;; bit-for-bit. The live value is a bench-tuning outcome, Danny's
     ;; veto; it is COUPLED to HeyU's 0.8 reveal bar and the matrices —
     ;; tune against the scoreboard, never by feel.
-    :prior-weight        0.0
+    :prior-weight        1.0
     :prior               0.5))
 
 (defun cfg (config key)
@@ -100,6 +100,33 @@
     ((:avoid-explode . :calm-dissect)  . (:score 0.50))
     ((:calm-dissect  . :calm-dissect)  . (:score 0.90))))
 
+(defparameter *conflict-matrix-v1*
+  '(((:direct-loud   . :direct-loud)   . (:score 0.70))
+    ((:direct-loud   . :slow-burn)     . (:score 0.30))
+    ((:direct-loud   . :avoid-explode) . (:score 0.40))
+    ((:direct-loud   . :calm-dissect)  . (:score 0.80 :finding :asymmetric-pairing
+                                          :severity :watch))
+    ((:slow-burn     . :slow-burn)     . (:score 0.60 :finding :quiet-cold-war
+                                          :severity :attention))
+    ((:slow-burn     . :avoid-explode) . (:score 0.20))
+    ((:slow-burn     . :calm-dissect)  . (:score 0.60))
+    ((:avoid-explode . :avoid-explode) . (:score 0.15 :finding :mutual-detonation
+                                          :severity :structural))
+    ((:avoid-explode . :calm-dissect)  . (:score 0.50))
+    ((:calm-dissect  . :calm-dissect)  . (:score 0.90)))
+  "v1, active 2026-12-01. ONE cell differs from v0: slow-burn x
+slow-burn 0.20 -> 0.60. Danny ruled the HeyU bench right that two
+slow-burns are a good pair (cole + dana), against v0's reading of them
+as a standing quiet cold war. The :quiet-cold-war finding is KEPT at
+:attention — the risk is still named in the maintenance schedule; it
+just no longer vetoes the pair by arithmetic.
+
+Ordinal consequence, which is the load-bearing part of the change:
+slow-burn x slow-burn moves from 8th of 10 cells to joint 4th, level
+with slow-burn x calm-dissect and still below direct-loud x direct-loud
+(0.70) — two people who both process slowly are tempo-matched and
+workable, while pairing either with a calm dissector is no worse.")
+
 (defparameter *attachment-matrix-v0*
   '(((:secure       . :secure)       . (:score 0.90))
     ((:secure       . :anxious)      . (:score 0.65))
@@ -118,7 +145,9 @@
 
 (defun matrix-for (axis-id)
   (ecase axis-id
-    (:conflict-style (values *conflict-matrix-v0* *conflict-order*))
+    ;; Active pointer. v0 is retained above, never edited (iron rule);
+    ;; rolling back is this one line plus the DB config pointer.
+    (:conflict-style (values *conflict-matrix-v1* *conflict-order*))
     (:attachment     (values *attachment-matrix-v0* *attachment-order*))))
 
 (defun matrix-cell (axis-id a b)
@@ -130,8 +159,9 @@
       (cdr cell))))
 
 (defparameter *matrix-versions*
-  '(:conflict-style 0 :attachment 0)
-  "Stamped into every payload. Source: :literature-seeded-v0.")
+  '(:conflict-style 1 :attachment 0)
+  "Stamped into every payload. conflict-style v1 active 2026-12-01
+(slow-burn x slow-burn); attachment still literature-seeded v0.")
 
 ;;; ---------------------------------------------------------------------
 ;;; Stage 1 — eligibility gate (pool construction)

@@ -23,6 +23,7 @@
            #:*fixture-twins*
            #:*fixture-twins-mixed*
            #:*fixture-twins-dealbreakers*
+           #:*fixture-twins-slow-burn*
            #:*default-config*
            #:*matrix-versions*
            #:smoke-test

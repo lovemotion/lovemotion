@@ -164,6 +164,27 @@ juliet x kilo  VETO — requirement :x on kilo's hard-limit list
 hotel x juliet MATCH, india x kilo MATCH — identical scoring axes,
 both composite to 7.7/8 = 0.9625.")
 
+(defparameter *fixture-twins-slow-burn*
+  (let ((axes '(:work-ethic 0.80
+                :chronotype 0.50
+                :home-vs-outside 0.50
+                :conflict-style :slow-burn
+                :attachment :secure
+                :ambition 0.60
+                :humor (:dry :warm)
+                :curiosity 0.70)))
+    (list (apply #'fixture-twin "tw_lima" axes)
+          (apply #'fixture-twin "tw_mike" axes)))
+  "Isolates the one cell conflict-matrix v1 changed: slow-burn x
+slow-burn. The two twins are IDENTICAL on every axis, so all six other
+scored axes land on 1.0 (humor included — same tag set, Jaccard 1.0)
+and attachment on secure x secure 0.90; the composite is therefore a
+direct readout of the conflict cell. Added 2026-12-01 because v1 moved
+that cell 0.20 -> 0.60 and no existing fixture touched it: the base
+golden is direct-loud x calm-dissect, the mixed golden slow-burn x
+calm-dissect, the dealbreaker golden calm-dissect x calm-dissect. Any
+future edit to the cell breaks this golden and names its new value.")
+
 (defun smoke-test ()
   "Run the fixtures through the whole pipeline and print the payload.
 Expected: pool-size 2 (charlie gated), one match (alpha x bravo),
