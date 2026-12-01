@@ -82,6 +82,12 @@
              (unless (symbol-call :lovemotion.batch-test :batch-roundtrip-test)
                (error "BATCH-ROUNDTRIP-TEST failed"))))
 
+(defsystem "lovemotion/harness"
+  :description "The clean room: run the engine over real twin data (read-only DB or a twins/v1 batch file) and print an inspection report. No transport dependency — nothing here can ship."
+  :depends-on ("lovemotion/db" "lovemotion/courier")
+  :components ((:module "src"
+                :components ((:file "harness")))))
+
 (defsystem "lovemotion/transport-test"
   :description "Full courier loop through the local transport: twin batch in -> engine -> golden -> matches out. Plus pure key-logic checks."
   :depends-on ("lovemotion/transport" "lovemotion/test")
