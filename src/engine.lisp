@@ -36,7 +36,17 @@
     :ambition-floor      0.30
     :low-band-threshold  0.50
     :min-findings        1
-    :max-findings        4))
+    :max-findings        4
+    ;; Coverage/confidence pricing (prior shrinkage): the composite is
+    ;; pulled toward :prior by :prior-weight pseudo-evidence, so a pair
+    ;; sharing little, or known only weakly, cannot impersonate a
+    ;; well-evidenced match (HeyU bench 11-22: one shared trait scored
+    ;; 0.900, above the planted good pair). 0.0 = off, v0 behavior
+    ;; bit-for-bit. The live value is a bench-tuning outcome, Danny's
+    ;; veto; it is COUPLED to HeyU's 0.8 reveal bar and the matrices —
+    ;; tune against the scoreboard, never by feel.
+    :prior-weight        0.0
+    :prior               0.5))
 
 (defun cfg (config key)
   (getf config key))
@@ -244,7 +254,9 @@ opaque to the engine — HeyU owns the vocabulary; this is set math only."
 Axes missing on either twin are skipped: absent evidence contributes
 nothing, in either direction. Confidence discounts the weight — the
 engine leans hardest on what it knows best (the involuntary-channels
-thesis, expressed as one multiply)."
+thesis, expressed as one multiply). With :prior-weight > 0 the mean is
+shrunk toward :prior, so thin or weakly-known evidence also lowers the
+LEVEL, not just the mix (see *default-config*)."
   (let ((axis-scores '())
         (total 0.0)
         (weight-sum 0.0))
@@ -262,8 +274,12 @@ thesis, expressed as one multiply)."
               (push (cons axis-id s) axis-scores)
               (incf total (* w s))
               (incf weight-sum w))))))
-    (values (if (zerop weight-sum) 0.0 (/ total weight-sum))
-            (nreverse axis-scores))))
+    (let ((k (or (cfg config :prior-weight) 0.0)))
+      (values (if (zerop (+ weight-sum k))
+                  0.0
+                  (/ (+ total (* k (or (cfg config :prior) 0.5)))
+                     (+ weight-sum k)))
+              (nreverse axis-scores)))))
 
 ;;; ---------------------------------------------------------------------
 ;;; Stage 5 — findings

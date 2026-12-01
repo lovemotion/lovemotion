@@ -19,3 +19,4 @@ bin/
 
 # ad-hoc DB dumps (fixture-only, but keep them out of history)
 backups/
+bench-cast.msgpack
