@@ -251,7 +251,10 @@ Returns the payload. One REPEATABLE READ transaction end to end."
 pool, the config snapshot's knobs as stored via load-config semantics,
 and axis_values as of the original started_at. Returns the recomputed
 payload; does not write. Bit-for-bit equality with the stored results is
-the reproducibility guarantee."
+the reproducibility guarantee — and it holds only while the engine's
+compiled matrices match the ones the run recorded, so this refuses
+outright when they do not (added 2026-12-01 with conflict-matrix v1,
+which silently invalidated replay for every earlier run)."
   (with-db
     (postmodern:with-transaction (replay-tx :repeatable-read-ro)
       (declare (ignorable replay-tx))
@@ -271,8 +274,17 @@ the reproducibility guarantee."
                (pool-ids (postmodern:query
                           "SELECT twin_id FROM run_twins WHERE run_id = $1"
                           run-id :column))
+               ;; The matrices live in CODE, versioned by pointer. Without
+               ;; this check a replay silently scores against whatever
+               ;; matrices are compiled in NOW, which for any run predating
+               ;; a version flip is not the run it claims to reproduce.
+               ;; Refusing loudly beats returning a plausible wrong answer:
+               ;; replaying across a flip needs the matching engine commit,
+               ;; not this function.
+               (ignore (check-matrix-versions config))
                (twins (remove-if-not
                        (lambda (tw) (member (lovemotion:twin-id tw)
                                             pool-ids :test #'string=))
                        (fetch-twins-as-of started-at))))
+          (declare (ignore ignore))
           (lovemotion:run-matching twins :config config :run-id run-id))))))
