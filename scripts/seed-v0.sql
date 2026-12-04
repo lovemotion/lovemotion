@@ -35,6 +35,27 @@ INSERT INTO matrix_cells (axis_id, version, value_a, value_b, score, finding_cod
     ('attachment', 0, 'avoidant',     'disorganized', 0.25, NULL, NULL),
     ('attachment', 0, 'disorganized', 'disorganized', 0.15, 'dual-disorganized', 'structural');
 
+-- conflict-style v1 — ACTIVE since 2026-12-01. The v0 rows above are
+-- retained verbatim: matrices are immutable by rule, so tuning is a NEW
+-- version plus a pointer flip, never an edit. Exactly one cell differs
+-- from v0: slow-burn x slow-burn 0.20 -> 0.60, Danny's ruling that the
+-- HeyU bench is right that two slow-burns are a good pair (cole + dana)
+-- against v0's reading of them as a standing quiet cold war. The
+-- quiet-cold-war finding is deliberately KEPT at attention — the pair
+-- is matchable now, and the maintenance schedule still says out loud
+-- that neither of them will raise the hard thing first.
+INSERT INTO matrix_cells (axis_id, version, value_a, value_b, score, finding_code, severity) VALUES
+    ('conflict-style', 1, 'direct-loud',   'direct-loud',   0.70, NULL, NULL),
+    ('conflict-style', 1, 'direct-loud',   'slow-burn',     0.30, NULL, NULL),
+    ('conflict-style', 1, 'direct-loud',   'avoid-explode', 0.40, NULL, NULL),
+    ('conflict-style', 1, 'direct-loud',   'calm-dissect',  0.80, 'asymmetric-pairing', 'watch'),
+    ('conflict-style', 1, 'slow-burn',     'slow-burn',     0.60, 'quiet-cold-war', 'attention'),
+    ('conflict-style', 1, 'slow-burn',     'avoid-explode', 0.20, NULL, NULL),
+    ('conflict-style', 1, 'slow-burn',     'calm-dissect',  0.60, NULL, NULL),
+    ('conflict-style', 1, 'avoid-explode', 'avoid-explode', 0.15, 'mutual-detonation', 'structural'),
+    ('conflict-style', 1, 'avoid-explode', 'calm-dissect',  0.50, NULL, NULL),
+    ('conflict-style', 1, 'calm-dissect',  'calm-dissect',  0.90, NULL, NULL);
+
 INSERT INTO config (key, value) VALUES
     ('schema-version',                 1),
     ('work-ethic-floor',               0.40),
@@ -44,7 +65,18 @@ INSERT INTO config (key, value) VALUES
     ('low-band-threshold',             0.50),
     ('min-findings',                   1),
     ('max-findings',                   4),
+    -- Coverage pricing, live since 2026-12-01: the composite is shrunk
+    -- toward 'prior' by 'prior-weight' units of pseudo-evidence, so thin
+    -- or weakly-known evidence lowers the LEVEL and not just the mix.
+    -- 1.0 was chosen for a property, not a bench row: at this value the
+    -- arithmetic bars ANY single-axis pair from reaching 0.8 however
+    -- perfect that axis is, where 0.5 lets one through above ~0.92.
+    -- Coupled to HeyU's reveal bar (0.75) — moving one means revisiting
+    -- the other. Here rather than only in *default-config* so k is
+    -- tunable without an engine deploy, like every other knob.
+    ('prior-weight',                   1.0),
+    ('prior',                          0.5),
     -- Active matrix-version pointers: tuning = INSERT new version rows
     -- above + UPDATE these pointers (the one mutable thing here).
-    ('conflict-style-active-version',  0),
+    ('conflict-style-active-version',  1),   -- v1, see the cells above
     ('attachment-active-version',      0);
