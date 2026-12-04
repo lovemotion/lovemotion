@@ -26,6 +26,15 @@
              (unless (symbol-call :lovemotion-test :golden-test)
                (error "GOLDEN-TEST-FAILED — engine payload no longer matches the blessed payload in test/golden.lisp"))))
 
+(defsystem "lovemotion/bench"
+  :description "The clean-room scoreboard: the engine over nineteen invented people, ordinal expectations over named cases. Pure — no DB, no network, no credentials, and nothing it could ship. This is how matching gets tested."
+  :depends-on ("lovemotion")
+  :components ((:module "test"
+                :components ((:file "bench"))))
+  :perform (test-op (o c)
+             (unless (symbol-call :lovemotion.bench :bench-test)
+               (error "BENCH-FAILED — the engine changed its mind about somebody; see the named cases above"))))
+
 (defsystem "lovemotion/courier"
   :description "Payload serialization for the Spaces courier (MessagePack). Transport deliberately not here yet."
   :depends-on ("lovemotion" "cl-messagepack")

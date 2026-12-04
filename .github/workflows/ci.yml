@@ -65,6 +65,13 @@ jobs:
             --eval '(ql:quickload :lovemotion :silent t)' \
             --eval '(asdf:test-system :lovemotion)'
 
+      - name: Bench scoreboard (pure engine, nineteen invented people)
+        run: |
+          sbcl --non-interactive --load ~/quicklisp/setup.lisp \
+            --eval '(push (uiop:getcwd) asdf:*central-registry*)' \
+            --eval '(ql:quickload :lovemotion/bench :silent t)' \
+            --eval '(asdf:test-system :lovemotion/bench)'
+
       - name: Courier round-trip
         run: |
           sbcl --non-interactive --load ~/quicklisp/setup.lisp \
