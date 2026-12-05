@@ -1,3 +1,22 @@
+# DISARMED 2026-12-05 (Danny). This timer is installed but
+# `systemctl disable --now`d on the droplet. It is the ONLY scheduled
+# path on this box that can write to the courier bucket: the run it
+# starts drains twins/v1, matches against the PRODUCTION database, and
+# SHIPS the payload to matches/v1 with no human in the loop.
+#
+# Matching being "paused" was only ever a property of HeyU's shipper
+# being switched off. Anything appearing in twins/v1 — their
+# production shipper, a dev environment pointed at the real bucket,
+# anyone holding the shared Spaces key — would have become shipped
+# matches on the next tick. Nothing goes out until Danny says so, so
+# the timer is off rather than merely quiet.
+#
+# To re-arm, deliberately:
+#   sudo systemctl enable --now lovemotion-batch.timer
+# Before re-arming, consider the ship kill-switch (LM_COURIER_SHIP=0)
+# so that shipping requires a positive opt-in rather than an un-armed
+# timer. See CLAUDE.md.
+
 # /etc/systemd/system/lovemotion-batch.timer
 #
 # Courier batch cadence: nightly/off-hours, 03:15 UTC (HeyU drops

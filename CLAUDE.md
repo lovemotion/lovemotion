@@ -102,6 +102,32 @@ The golden test asserts `(lovemotion:run-matching lovemotion:*fixture-twins*)` i
 
 Missing data on either side never vetoes (same no-gating-on-noise spirit as the eligibility gate).
 
+## Nothing Can Ship (courier disarmed 2026-12-05)
+HeyU **cannot connect to LoveMotion** and never could: no inbound path, no
+listening service but nginx (static site) and sshd, Postgres bound to
+127.0.0.1, the HTTP API retired 2026-07-12. The courier is a **drop box, not
+a connection** — HeyU writes objects to `twins/v1/`, we poll; we write
+`matches/v1/`, they poll. Neither side reaches the other.
+
+**The outbound path is now switched off**, not merely quiet:
+`lovemotion-batch.timer` is `disable --now`'d on the droplet (it is the only
+scheduled job on the box that can write to the bucket; cron is empty). Until
+2026-12-05 it was enabled and would have drained any arriving twins, matched
+them against the **production** DB, and shipped to `matches/v1/` unattended.
+"Paused" had been a property of HeyU's shipper being off, not of our config —
+a HeyU dev environment pointed at the real bucket, or anyone holding the
+shared Spaces key, would have triggered a real shipment.
+
+Re-arming is `sudo systemctl enable --now lovemotion-batch.timer` and is
+**Danny's call alone**. Preferred before that: a ship kill-switch
+(`LM_COURIER_SHIP=0`, `courier-batch-run :ship nil`) so the batch can drain
+and match while shipping needs a positive opt-in — an un-armed timer is a
+weaker guarantee than a disabled ship step. Not built yet; Danny chose
+disable-now and deferred it.
+
+None of the clean-room tools could ever ship: `bench`, `cohort`, `harness`
+and `lab` have no `lovemotion/transport` dependency.
+
 ## Going Live Is Not A Goal
 **Nobody is invited until Danny says so, and that is not on any schedule.**
 Not 2026. Danny's estimate is well into 2027, and it is his call alone.
