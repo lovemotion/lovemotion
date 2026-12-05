@@ -104,8 +104,8 @@
                (error "BATCH-ROUNDTRIP-TEST failed"))))
 
 (defsystem "lovemotion/harness"
-  :description "The clean room: run the engine over real twin data (read-only DB or a twins/v1 batch file) and print an inspection report. No transport dependency — nothing here can ship."
-  :depends-on ("lovemotion/db" "lovemotion/courier")
+  :description "The clean room: run the engine over a pool (read-only DB, a twins/v1 batch file, or a synthetic cohort), print an inspection report, and optionally write the matches/v1 payload to a LOCAL file. Depends on lovemotion/courier (the codec) and NOT lovemotion/transport (the network): it can produce shippable bytes and has nowhere to send them."
+  :depends-on ("lovemotion/db" "lovemotion/courier" "lovemotion/cohort")
   :components ((:module "src"
                 :components ((:file "harness")))))
 

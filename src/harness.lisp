@@ -12,14 +12,43 @@
 ;;;;     nothing here ships. The report itself must never be pasted
 ;;;;     across the boundary.
 ;;;;
-;;;; Entry points:
+;;;; Entry points — three pool sources, one report:
 ;;;;   (harness-run)                          — live pool, read-only
 ;;;;   (harness-run :from #p"batch.msgpack")  — a twins/v1 batch file
 ;;;;     (a saved courier object, or HeyU's `mix heyu.matchbench --write`)
+;;;;   (harness-run :cohort 200 :seed 1)      — invented people, no DB,
+;;;;     no file, deterministic from the two numbers
 ;;;; Options: :top (pairs in the detail section, NIL = all), :threshold
-;;;; (the reveal bar to count against), :config (file mode defaults to
-;;;; *default-config*; DB mode loads the config table like a real run),
-;;;; :stream. Returns the payload. Shell wrapper: deploy/harness-run.sh.
+;;;; (the reveal bar to count against), :config (file and cohort modes
+;;;; default to *default-config*; DB mode loads the config table like a
+;;;; real run), :emit (see below), :stream. Returns the payload.
+;;;; Shell wrapper: deploy/harness-run.sh.
+;;;;
+;;;; :emit #p"out.msgpack" — SIMULATING A MATCH HANDOFF
+;;;;
+;;;; Writes the exact matches/v1 bytes this run would have shipped to a
+;;;; LOCAL FILE. This is the whole simulation story on our side, and it
+;;;; is deliberately not a connection:
+;;;;
+;;;;   * the courier was never a connection either — HeyU writes objects
+;;;;     to twins/v1 and we poll; we write matches/v1 and they poll.
+;;;;     Neither side can reach the other. So a file on disk is the SAME
+;;;;     artifact the bucket would carry, minus the automated copy.
+;;;;   * lovemotion/courier is the CODEC; lovemotion/transport is the
+;;;;     network. This system depends on the first and not the second,
+;;;;     so :emit can produce shippable bytes and still have nowhere to
+;;;;     send them. Serializing is not shipping.
+;;;;   * the run-id is "harness-<universal-time>", not a UUID, so an
+;;;;     emitted payload is self-identifying as a simulation and could
+;;;;     not be mistaken for a production run (COURIER.md specifies a
+;;;;     UUID string for real runs). Worth knowing if HeyU ever renders
+;;;;     one: a strict UUID validator on their side will reject it, and
+;;;;     that rejection is the safety property working, not a bug.
+;;;;
+;;;; A simulation round trip therefore needs no plumbing at all: a twin
+;;;; batch file arrives however you like, `:from` reads it, `:emit`
+;;;; writes the match payload, and that file goes back the same way.
+;;;; NOTHING in this file can put either object in the bucket.
 
 (defpackage :lovemotion.harness
   (:use :cl)
@@ -54,6 +83,15 @@ of now, config table merged over defaults), read-only. Returns
 (defun pool-from-file (path)
   "Twins from a twins/v1 MessagePack batch file."
   (getf (lovemotion.courier:bytes->twins (read-file-bytes path)) :twins))
+
+(defun pool-from-cohort (size seed)
+  "SIZE invented twins from the synthetic generator, deterministic from
+SEED alone. No DB, no file, no credentials — the lowest-ceremony way to
+simulate a run, and the only source that needs nothing to exist first.
+cohort-report answers \"what does the engine do to a population?\";
+coming through here instead answers \"show me the pairs\" with per-axis
+detail, on the same twins the same seed always makes."
+  (lovemotion.cohort:make-cohort :size size :seed seed))
 
 ;;; ---------------------------------------------------------------------
 ;;; Diagnostics the payload doesn't carry
@@ -132,16 +170,22 @@ first — how thin the inputs are, per axis."
 ;;; The run + report
 ;;; ---------------------------------------------------------------------
 
-(defun harness-run (&key from config (stream *standard-output*)
+(defun harness-run (&key from cohort (seed 1) emit config
+                         (stream *standard-output*)
                          (top 40) (threshold 0.80))
+  (when (and from cohort)
+    (error "harness-run: give :from or :cohort, not both."))
   (multiple-value-bind (twins loaded-config as-of)
-      (if from
-          (pool-from-file from)
-          (pool-from-db))
+      (cond (cohort (pool-from-cohort cohort seed))
+            (from   (pool-from-file from))
+            (t      (pool-from-db)))
     (let* ((config (or config loaded-config lovemotion:*default-config*))
-           (source (if from
-                       (format nil "file ~a" from)
-                       (format nil "live DB pool, read-only, as of ~a" as-of)))
+           (source (cond (cohort (format nil "synthetic cohort, size ~d seed ~d ~
+                                             (invented people)"
+                                         cohort seed))
+                         (from (format nil "file ~a" from))
+                         (t (format nil "live DB pool, read-only, as of ~a"
+                                    as-of))))
            (payload (lovemotion:run-matching
                      twins :config config
                      :run-id (format nil "harness-~d"
@@ -219,16 +263,45 @@ first — how thin the inputs are, per axis."
                           append (list axis-id s))
                     (loop for f in (getf m :findings)
                           append (list (getf f :code) (getf f :axis)))))))
+      ;; --- the handoff artifact ------------------------------------------
+      ;; Exactly the matches/v1 bytes the courier would have carried,
+      ;; written to local disk. Serializing is not shipping: this system
+      ;; has no lovemotion/transport dependency, so there is no code path
+      ;; from here to the bucket (see the file header).
+      (when emit
+        (lovemotion.courier:write-payload-file payload emit)
+        (format stream "~%-- handoff --~%wrote ~a (~d match~:[es~;~] ~
+                        for ~d twin~:p, run-id ~a)~%~
+                        this is the matches/v1 payload verbatim; nothing was shipped.~%"
+                emit (length matches) (= 1 (length matches))
+                (getf payload :pool-size) (getf payload :run-id)))
       payload)))
 
+(defun env-or-nil (name)
+  "Env var NAME, or NIL when unset or empty — an unset and an empty
+option mean the same thing to a shell wrapper."
+  (let ((value (uiop:getenv name)))
+    (when (and value (string/= value "")) value)))
+
 (defun harness-run-cli ()
-  "Entry for deploy/harness-run.sh; options arrive as env vars.
-LM_HARNESS_FILE (empty = live DB), LM_HARNESS_TOP (integer or `all`)."
-  (let ((file (uiop:getenv "LM_HARNESS_FILE"))
-        (top (uiop:getenv "LM_HARNESS_TOP")))
+  "Entry for deploy/harness-run.sh and deploy/simulate-run.sh; options
+arrive as env vars so the wrappers stay one `exec`:
+  LM_HARNESS_FILE    twins/v1 batch file (unset = live DB)
+  LM_HARNESS_COHORT  synthetic cohort size (unset = no cohort)
+  LM_HARNESS_SEED    cohort seed, default 1
+  LM_HARNESS_EMIT    write the matches/v1 payload here (unset = don't)
+  LM_HARNESS_TOP     pairs in the detail section, integer or `all`"
+  (let ((file (env-or-nil "LM_HARNESS_FILE"))
+        (cohort (env-or-nil "LM_HARNESS_COHORT"))
+        (seed (env-or-nil "LM_HARNESS_SEED"))
+        (emit (env-or-nil "LM_HARNESS_EMIT"))
+        (top (env-or-nil "LM_HARNESS_TOP")))
     (harness-run
-     :from (when (and file (string/= file "")) (parse-namestring file))
-     :top (cond ((or (null top) (string= top "")) 40)
+     :from (when file (parse-namestring file))
+     :cohort (when cohort (parse-integer cohort))
+     :seed (if seed (parse-integer seed) 1)
+     :emit (when emit (parse-namestring emit))
+     :top (cond ((null top) 40)
                 ((string-equal top "all") nil)
                 (t (parse-integer top))))
     (values)))

@@ -36,8 +36,11 @@ src/
   transport.lisp     — courier transport: local dir + DO Spaces (zs3 shim)
   db.lisp            — Postgres adapter under the fetch/persist seams
   batch.lisp         — courier batch entrypoint: drain → run → ship
-  harness.lisp       — the clean room: engine over real data, read-only,
-                       per-axis visibility, ships nothing (deploy/harness-run.sh)
+  harness.lisp       — the clean room: engine over a pool (read-only DB /
+                       twins/v1 batch file / synthetic cohort), per-axis
+                       visibility, ships nothing (deploy/harness-run.sh).
+                       :emit writes the matches/v1 payload to a LOCAL file —
+                       the simulated handoff (deploy/simulate-run.sh)
   cohort.lisp        — synthetic cohorts: hundreds of invented twins from
                        archetypes + coverage tiers, deterministic from a seed,
                        + population report (deploy/cohort-report.sh). Pure.
@@ -66,6 +69,13 @@ deploy/bench-run.sh
 deploy/cohort-report.sh 1000 1     # size, seed — pure, no DB, ~2.4s
 deploy/lab-run.sh 200 1            # same cohort through Postgres + replay
 deploy/lab-dbtest.sh               # the DESTRUCTIVE tests, safely, vs the lab
+
+# Simulate a match handoff: invented people in -> report + the exact
+# matches/v1 payload, as a local file in gitignored sim/. No DB, no
+# creds, no network. Reproducible from (size, seed) alone.
+deploy/simulate-run.sh 200 1       # size, seed [, top]
+# A real HeyU twin batch instead of a cohort (same emit, same no-ship):
+LM_HARNESS_EMIT=sim/out.msgpack deploy/harness-run.sh batch.msgpack
 
 # Load
 sbcl --load ~/.quicklisp/setup.lisp \
@@ -128,6 +138,15 @@ disable-now and deferred it.
 None of the clean-room tools could ever ship: `bench`, `cohort`, `harness`
 and `lab` have no `lovemotion/transport` dependency.
 
+That holds even though `harness-run :emit` now **writes real matches/v1
+bytes** to a local file (the simulated handoff, see Next Action #5).
+**Serializing is not shipping.** `lovemotion/courier` is the codec,
+`lovemotion/transport` is the network, and the harness depends on the
+first and not the second — so it can produce a perfectly shippable
+object and has no code path to put it anywhere. Re-verify that with the
+transitive system graph, not by reading one `:depends-on` line, if you
+ever add a dependency to `lovemotion/harness`.
+
 ## Going Live Is Not A Goal
 **Nobody is invited until Danny says so, and that is not on any schedule.**
 Not 2026. Danny's estimate is well into 2027, and it is his call alone.
@@ -188,6 +207,40 @@ The previous architecture (13-rule engine, pgvector ANN, hunchentoot HTTP API) l
 **LAB + SYNTHETIC COHORTS 2026-12-05:** the bench answers "did the engine change its mind about anybody?"; cohorts answer "what does it do to a population?". `src/cohort.lisp` generates hundreds of invented twins from 6 archetypes × 4 coverage tiers, **deterministic from a seed alone** (explicit LCG, not CL:RANDOM — a surprising run travels as two numbers). Archetype centers are INVENTED, not measured: enough to ask whether ranking is sane, never evidence about real couples. `lovemotion_lab` (`scripts/create-lab-db.sh`) is a real peer of prod — same schema+seed, same role — so `src/lab.lisp` exercises the whole adapter: append-only writes, as-of read, frozen pool, stored results, **and replay verified bit-for-bit on a 192-twin pool** (previously only ever on 3 fixtures). Guard: everything that writes calls `assert-lab-db`, a name-SUFFIX check (`_lab`), so `prod_labs` is refused too. Measured on this box: 1000 twins = 461k pairs, 2.4s, 174MB; 2000 = 12.4s, 551MB and near the limit. **Findings at 1000 twins:** all 9 finding codes fire (no dead vocabulary); ~1.8–2.0% of matches clear the 0.75 bar at every size tried; mean score rises monotonically with coverage (1 axis 0.529 → 7 axes 0.589); and the k=1.0 property holds decisively — **103,483 single-axis pairs, max 0.716, ZERO over the bar.** OPEN QUESTION for Danny: 2-shared-axis pairs DO clear it (625 of 55,366, max 0.792) — is "known on 2 of 7, both excellent" enough to introduce two people? NOTE a naming subtlety: `run_twins` freezes the twins READ (pre-gate), while payload `:pool-size` counts post-gate survivors, so the two differ by the ejected count; that is correct, since eligibility is recomputed at replay and never stored.
 **SCOREBOARD BROUGHT IN-HOUSE 2026-12-04:** the bench expectations used to exist only on the HeyU box in `mix heyu.matchbench`, so every tuning question meant scp the engine over → run it there → paste results back. No privacy reason for that (the cast is invented people with bench-key ids) — a filing accident. Now `test/bench.lisp`: the cast rebuilt as **readable Lisp** (two baselines, everyone else one field changed) + ordinal expectations over 17 named cases + structural invariants, verified to reproduce HeyU's msgpack cast score-for-score. **17/17 green** incl. cole+dana at 0.771, so Danny's two rulings are confirmed on this box with no round trip. Expectations are VERDICTS not decimals — a knob moving a score 0.01 needs no re-blessing, a knob moving a *person* fails loudly. CI runs it (pure, ~1s). Two cases flagged `:unruled` (assert current behavior, print as open questions, don't fail): `adam x beth_avoidant` 0.765 and `adam_anxious x beth` 0.773 — one mediocre attachment cell carried over the bar by six strong axes; attachment is still literature-seeded v0. HeyU's reveal gate is MIRRORED in `*heyu-reveal-model*` (`:min-score 0.75` + a *model* of `substantial?/2`) — declared, labeled non-authoritative, so that coupling lives in a file instead of Danny's head. `beth_far` turns out to be `beth` byte-for-byte: she tests HeyU's DISTANCE filter, and we have no location axis, so on this side she only proves the boundary holds. `bench-cast.msgpack` + `*bench-cast-labels*` are still used for decoding real courier batches, not for testing.
 **SEED/CI FIX 2026-12-04:** the 2026-12-01 matrix flip was applied to the prod DB BY HAND only — `scripts/seed-v0.sql` still seeded `conflict-style-active-version 0` and held no v1 cells, so any fresh DB (CI's throwaway Postgres, or a new deployment) would fail the version tripwire on every run and refuse to match. Seed now carries conflict-style v1 (10 cells, v0 retained) + pointer 1 + the `prior-weight`/`prior` knobs (so k is tunable without an engine deploy, like every other knob); prod got the missing v1 `matrix_cells` rows and the two config rows. Verified by building a throwaway DB exactly as CI does (`psql -U lovemotion -f schema.sql -f seed-v0.sql`) and passing the tripwire. **Lesson for future matrix flips: pointer + cells + seed, or fresh DBs break.**
+**SIMULATED HANDOFF 2026-12-05** (Danny asked whether to wire HeyU and
+LoveMotion together for testing, or administer the tests here).
+**Ruling: administer here; the handoff is a FILE, not a connection.**
+The reasoning, so it is never re-derived: the courier was never a
+connection either — HeyU writes objects to `twins/v1/` and we poll, we
+write `matches/v1/` and they poll — so a file on local disk is the SAME
+artifact the bucket would carry, minus the automated copy. Wiring the
+two boxes therefore buys no tighter integration; it buys automation of
+the copy, which is (a) the part deliberately switched off and (b) the
+**best-tested** part already: `lovemotion/transport-test` runs the whole
+loop — twin batch in → engine → matches out, byte-identical — through a
+local directory on every push, and the real bucket was proven in July's
+21-match loop. Risk lives in match *quality*, which is inspected on this
+box. Built for it: `harness-run` gained a third pool source
+(`:cohort N :seed S` — invented people, no DB, no file, no creds) and
+`:emit <path>`, which writes the exact matches/v1 bytes locally;
+`deploy/simulate-run.sh <size> <seed> [top]` is those two preset, output
+to gitignored `sim/`. **Serializing is not shipping** and the guarantee is
+still structural, re-verified after adding the cohort dep: the transitive
+system graph of `lovemotion/harness` is `lovemotion`, `/cohort`,
+`/courier`, `/db` — `lovemotion/transport` is NOT in it, so the harness
+can produce shippable bytes and has nowhere to send them (`courier` is
+the CODEC, `transport` is the NETWORK; keep that distinction). Emitted
+payloads carry `run-id "harness-<universal-time>"`, not a UUID, so a
+simulation is self-identifying and cannot be confused with a production
+run — if HeyU ever renders one, a strict UUID validator there will reject
+it, and that rejection is the safety property working. Verified both
+directions: a 60-twin cohort and HeyU's real `bench-cast.msgpack` each
+produced a decodable payload with both matrix versions stamped, **zero
+per-axis scores on the wire**, and no finding-less match. Deliberately
+NOT done: a shared test lane in the bucket (`twins/test/`, `matches/test/`
+against `lovemotion_lab`). That is the only thing a wire-up would add and
+it stays unbuilt unless Danny asks — it needs the timer or a shipper, and
+the whole point is that nothing can ship.
 6. v2 pile (do NOT build now): hysteresis re-admit, Life Force composite, directional curiosity, `:cross` axis, axis-pair findings, pool sharding at scale (block pairs by dealbreaker compatibility before scoring; index is adapter-layer, a pure function of append-only axis_values, invalidated per twin at drain time, and provably equivalent to recomputation — CI asserts cold-cache run ≡ warm-cache run byte-for-byte. ANN prefilter stays a last resort behind all of that)
 
 ## Working Style
