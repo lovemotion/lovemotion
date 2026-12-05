@@ -26,6 +26,18 @@
              (unless (symbol-call :lovemotion-test :golden-test)
                (error "GOLDEN-TEST-FAILED — engine payload no longer matches the blessed payload in test/golden.lisp"))))
 
+(defsystem "lovemotion/cohort"
+  :description "Synthetic cohorts for the clean room: hundreds of invented twins, deterministic from a seed, plus a population report. Pure — no DB, no transport, nothing it could ship."
+  :depends-on ("lovemotion")
+  :components ((:module "src"
+                :components ((:file "cohort")))))
+
+(defsystem "lovemotion/lab"
+  :description "Synthetic cohorts through the real Postgres path, into a guarded lab database only. No transport dependency — nothing here can ship."
+  :depends-on ("lovemotion/db" "lovemotion/cohort")
+  :components ((:module "src"
+                :components ((:file "lab")))))
+
 (defsystem "lovemotion/bench"
   :description "The clean-room scoreboard: the engine over nineteen invented people, ordinal expectations over named cases. Pure — no DB, no network, no credentials, and nothing it could ship. This is how matching gets tested."
   :depends-on ("lovemotion")
