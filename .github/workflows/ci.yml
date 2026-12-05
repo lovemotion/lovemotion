@@ -72,6 +72,13 @@ jobs:
             --eval '(ql:quickload :lovemotion/bench :silent t)' \
             --eval '(asdf:test-system :lovemotion/bench)'
 
+      - name: Invariants (properties + coverage; never re-blessed)
+        run: |
+          sbcl --non-interactive --load ~/quicklisp/setup.lisp \
+            --eval '(push (uiop:getcwd) asdf:*central-registry*)' \
+            --eval '(ql:quickload :lovemotion/invariants :silent t)' \
+            --eval '(asdf:test-system :lovemotion/invariants)'
+
       - name: Courier round-trip
         run: |
           sbcl --non-interactive --load ~/quicklisp/setup.lisp \

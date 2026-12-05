@@ -47,6 +47,17 @@
              (unless (symbol-call :lovemotion.bench :bench-test)
                (error "BENCH-FAILED — the engine changed its mind about somebody; see the named cases above"))))
 
+(defsystem "lovemotion/invariants"
+  :description "The layers that never need re-blessing: metamorphic properties (the engine compared against itself under a controlled mutation) and coverage assertions (every active matrix cell, every finding code, every reject branch). Pure — cohort twins only, no DB, no network, no transport."
+  :depends-on ("lovemotion" "lovemotion/cohort")
+  :components ((:module "test"
+                :components ((:file "properties")
+                             (:file "coverage"))))
+  :perform (test-op (o c)
+             (unless (and (symbol-call :lovemotion-properties :properties-test)
+                          (symbol-call :lovemotion-coverage :coverage-test))
+               (error "INVARIANTS-FAILED — a property or coverage check broke. Unlike a golden, these never need re-blessing: a failure here is a bug, not a ruling."))))
+
 (defsystem "lovemotion/courier"
   :description "Payload serialization for the Spaces courier (MessagePack). Transport deliberately not here yet."
   :depends-on ("lovemotion" "cl-messagepack")

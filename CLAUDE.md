@@ -49,6 +49,11 @@ src/
                        verification (deploy/lab-run.sh)
 test/
   golden.lisp        — blessed payloads + golden-test (plain equal, no framework)
+  properties.lisp    — metamorphic properties: the engine vs ITSELF under a
+                       controlled mutation. Never re-blessed (deploy/invariants-run.sh)
+  coverage.lisp      — every matrix cell reached, every finding code shipped,
+                       every code documented, every reject branch taken. The
+                       mute-cell audit lives here. Never re-blessed
   bench.lisp         — THE scoreboard: engine over 19 invented people, ordinal
                        expectations over named cases + a readable spec of the
                        twin data model. Pure; no DB/network/creds, cannot ship.
@@ -64,6 +69,9 @@ Handoff.md           — design handoff: rationale, schema design, rejected list
 ```bash
 # The bench — how matching gets tested. One box, ~1s, nothing leaves.
 deploy/bench-run.sh
+
+# The layers that never need re-blessing: ~1.7s, pure.
+deploy/invariants-run.sh
 
 # Populations: what the engine does to hundreds of invented people.
 deploy/cohort-report.sh 1000 1     # size, seed — pure, no DB, ~2.4s
@@ -204,7 +212,7 @@ The previous architecture (13-rule engine, pgvector ANN, hunchentoot HTTP API) l
 **ATTACHMENT v1 — THE MUTE MID BAND 2026-12-05** (Danny ruled: annotate, don't move scores; attachment only): the bench's two `:unruled` cases (`adam x beth_avoidant` 0.765, `adam_anxious x beth` 0.773) turned out not to be a scoring problem. Those cells were **MUTE** — above the 0.50 low-band threshold and carrying no annotation, so the only code they emitted was the generic `:maintenance/:watch` that a textbook secure×secure pair also emits. HeyU's prose layer writes from codes, so the most common attachment pairing in the pool was being described as routine upkeep. **attachment v1 adds two codes and moves NO score** (verified cell-for-cell against v0): secure×anxious 0.65 → `:reassurance-load`, secure×avoidant 0.60 → `:closeness-asymmetry`, both `:watch`. Severity now tracks the cell score — watch 0.60/0.65, attention 0.45, structural 0.20 — the gradient v0 lacked. **Why not lower the scores:** measured, both cells must fall to ≤0.50 to hold those pairs, against secure×disorganized at 0.45, which would say secure paired with anxious/avoidant/disorganized is all much the same work — erasing the matrix's ordinal structure and running against the literature direction (a secure partner buffers an insecure one). **No HeyU coordination needed:** FINDINGS.md makes unknown codes forward-compatible, so HeyU's prose layer renders generic severity-keyed prose until it learns them — exactly what ships today. Blast radius at 1000 twins: the new codes are the 3rd and 4th most common findings overall (11,423 and 8,812), and 310 of 1,726 introductions had been carrying an unannotated mid-band read. Base golden re-blessed (alpha secure × bravo anxious is the live case; attachment finding `:maintenance 0.65` → `:reassurance-load (:secure :anxious)`, score unmoved at 0.7472222); other three goldens changed only the version stamp. Courier test now pins both matrix versions AND the new finding on the wire — a categorical PAIR as `:detail` where a bare number used to be is the shape change HeyU's decoder must tolerate. Four writes done + fresh-DB verified. **STILL OPEN, deliberately unbundled:** the same mute mid band in `:conflict-style` — `direct-loud x direct-loud` 0.70, `slow-burn x calm-dissect` 0.60, `avoid-explode x calm-dissect` 0.50. One matrix per ordinal decision.
 **COVERAGE FLOOR 2026-12-05** (Danny: "raise k so two-axis pairs don't clear"): `:min-shared-axes 3` — a pair sharing fewer than 3 scored axes is **not a match at any score**, the original no-evidence guard (1) raised. **Raising k could not do this, and the attempt is the lesson:** prior shrinkage prices TOTAL EVIDENCE WEIGHT, so a pair agreeing *perfectly* on two light axes outscores cole+dana at every k through 2.0 (measured: 0.828 vs 0.771 at k=1.0, 0.744 vs 0.740 at k=2.0), and the k≥2.5 that finally separates them puts cole+dana at 0.727 — below the bar, so Danny's "good pair" ruling would be reversed. No (k, bar) combination separates them either, since the thin pair is higher at every k. Coverage is a structural question (how much must we KNOW?) and a score cannot carry it, so it is vetoed like a dealbreaker instead of priced. Counts AXES not weight — ordinal, and "known on three of seven" is a sentence about people; a weight floor is the v2 refinement. **Effects:** mixed golden consciously re-blessed 4 matches → 1 (`foxtrot x golf`, 0.777 on 2 axes, had been *clearing the 0.75 bar* — the 12-01 docstring had recorded exactly this as the unrepaired defect and named "a coverage floor" as the fix). Bench 18/18 with a new adversarial `duo_a x duo_b` case (2 axes, perfect, conf 0.95 → floor-rejected) that locks the rule in. At 1000 twins matches fall 242,497 → 83,648: **65% of all matches were 1–2 axis pairs**, and the cohort report now itemizes the floor's cost on its own line (158,849 pairs, 34.4%). CAVEAT worth remembering: the floor is right for a surveyed pool but silences a cold-start one — the real July pool averaged ~2.5 axes/twin, so a 3-axis floor would have matched almost nobody in it. Config written to seed + prod + lab; fresh-DB build verified.
 **STALE TEST FOUND 2026-12-05:** `test/courier-roundtrip.lisp` still asserted `score 0.778125` and `conflict-style 0` — pre-12-01 values missed in that re-blessing, so it had been failing since. Not caught by CI because **nothing has been pushed since 2026-07-12** (`origin/main` at `15fbd78`, 15 local commits ahead); CI runs on push, so it simply never ran. Lesson: when re-blessing a golden, grep all of `test/` for the old constants — `test/golden.lisp` is not the only place they live.
-**LAB + SYNTHETIC COHORTS 2026-12-05:** the bench answers "did the engine change its mind about anybody?"; cohorts answer "what does it do to a population?". `src/cohort.lisp` generates hundreds of invented twins from 6 archetypes × 4 coverage tiers, **deterministic from a seed alone** (explicit LCG, not CL:RANDOM — a surprising run travels as two numbers). Archetype centers are INVENTED, not measured: enough to ask whether ranking is sane, never evidence about real couples. `lovemotion_lab` (`scripts/create-lab-db.sh`) is a real peer of prod — same schema+seed, same role — so `src/lab.lisp` exercises the whole adapter: append-only writes, as-of read, frozen pool, stored results, **and replay verified bit-for-bit on a 192-twin pool** (previously only ever on 3 fixtures). Guard: everything that writes calls `assert-lab-db`, a name-SUFFIX check (`_lab`), so `prod_labs` is refused too. Measured on this box: 1000 twins = 461k pairs, 2.4s, 174MB; 2000 = 12.4s, 551MB and near the limit. **Findings at 1000 twins:** all 9 finding codes fire (no dead vocabulary); ~1.8–2.0% of matches clear the 0.75 bar at every size tried; mean score rises monotonically with coverage (1 axis 0.529 → 7 axes 0.589); and the k=1.0 property holds decisively — **103,483 single-axis pairs, max 0.716, ZERO over the bar.** OPEN QUESTION for Danny: 2-shared-axis pairs DO clear it (625 of 55,366, max 0.792) — is "known on 2 of 7, both excellent" enough to introduce two people? NOTE a naming subtlety: `run_twins` freezes the twins READ (pre-gate), while payload `:pool-size` counts post-gate survivors, so the two differ by the ejected count; that is correct, since eligibility is recomputed at replay and never stored.
+**LAB + SYNTHETIC COHORTS 2026-12-05:** the bench answers "did the engine change its mind about anybody?"; cohorts answer "what does it do to a population?". `src/cohort.lisp` generates hundreds of invented twins from 6 archetypes × 4 coverage tiers, **deterministic from a seed alone** (explicit LCG, not CL:RANDOM — a surprising run travels as two numbers). Archetype centers are INVENTED, not measured: enough to ask whether ranking is sane, never evidence about real couples. `lovemotion_lab` (`scripts/create-lab-db.sh`) is a real peer of prod — same schema+seed, same role — so `src/lab.lisp` exercises the whole adapter: append-only writes, as-of read, frozen pool, stored results, **and replay verified bit-for-bit on a 192-twin pool** (previously only ever on 3 fixtures). Guard: everything that writes calls `assert-lab-db`, a name-SUFFIX check (`_lab`), so `prod_labs` is refused too. Measured on this box: 1000 twins = 461k pairs, 2.4s, 174MB; 2000 = 12.4s, 551MB and near the limit. **Findings at 1000 twins:** all finding codes fire (no dead vocabulary — 9 at the time of writing, **11** since attachment v1; now asserted, not observed, by the coverage layer); ~1.8–2.0% of matches clear the 0.75 bar at every size tried; mean score rises monotonically with coverage (1 axis 0.529 → 7 axes 0.589); and the k=1.0 property holds decisively — **103,483 single-axis pairs, max 0.716, ZERO over the bar.** OPEN QUESTION for Danny: 2-shared-axis pairs DO clear it (625 of 55,366, max 0.792) — is "known on 2 of 7, both excellent" enough to introduce two people? NOTE a naming subtlety: `run_twins` freezes the twins READ (pre-gate), while payload `:pool-size` counts post-gate survivors, so the two differ by the ejected count; that is correct, since eligibility is recomputed at replay and never stored.
 **SCOREBOARD BROUGHT IN-HOUSE 2026-12-04:** the bench expectations used to exist only on the HeyU box in `mix heyu.matchbench`, so every tuning question meant scp the engine over → run it there → paste results back. No privacy reason for that (the cast is invented people with bench-key ids) — a filing accident. Now `test/bench.lisp`: the cast rebuilt as **readable Lisp** (two baselines, everyone else one field changed) + ordinal expectations over 17 named cases + structural invariants, verified to reproduce HeyU's msgpack cast score-for-score. **17/17 green** incl. cole+dana at 0.771, so Danny's two rulings are confirmed on this box with no round trip. Expectations are VERDICTS not decimals — a knob moving a score 0.01 needs no re-blessing, a knob moving a *person* fails loudly. CI runs it (pure, ~1s). Two cases flagged `:unruled` (assert current behavior, print as open questions, don't fail): `adam x beth_avoidant` 0.765 and `adam_anxious x beth` 0.773 — one mediocre attachment cell carried over the bar by six strong axes; attachment is still literature-seeded v0. HeyU's reveal gate is MIRRORED in `*heyu-reveal-model*` (`:min-score 0.75` + a *model* of `substantial?/2`) — declared, labeled non-authoritative, so that coupling lives in a file instead of Danny's head. `beth_far` turns out to be `beth` byte-for-byte: she tests HeyU's DISTANCE filter, and we have no location axis, so on this side she only proves the boundary holds. `bench-cast.msgpack` + `*bench-cast-labels*` are still used for decoding real courier batches, not for testing.
 **SEED/CI FIX 2026-12-04:** the 2026-12-01 matrix flip was applied to the prod DB BY HAND only — `scripts/seed-v0.sql` still seeded `conflict-style-active-version 0` and held no v1 cells, so any fresh DB (CI's throwaway Postgres, or a new deployment) would fail the version tripwire on every run and refuse to match. Seed now carries conflict-style v1 (10 cells, v0 retained) + pointer 1 + the `prior-weight`/`prior` knobs (so k is tunable without an engine deploy, like every other knob); prod got the missing v1 `matrix_cells` rows and the two config rows. Verified by building a throwaway DB exactly as CI does (`psql -U lovemotion -f schema.sql -f seed-v0.sql`) and passing the tripwire. **Lesson for future matrix flips: pointer + cells + seed, or fresh DBs break.**
 **SIMULATED HANDOFF 2026-12-05** (Danny asked whether to wire HeyU and
@@ -241,6 +249,67 @@ NOT done: a shared test lane in the bucket (`twins/test/`, `matches/test/`
 against `lovemotion_lab`). That is the only thing a wire-up would add and
 it stays unbuilt unless Danny asks — it needs the timer or a shipper, and
 the whole point is that nothing can ship.
+**INVARIANT LAYERS 2026-12-05** (Danny asked how to build the test suite
+for matching; advice given, then layers 1 and 2 built). The framing worth
+keeping: **sort test layers by what an intentional change COSTS.** Goldens
+bill you on every change (4 payloads, re-blessed ~4x in two months, and one
+stale constant sat unnoticed in `test/courier-roundtrip.lisp`); the bench
+bills you only when a ruling changes. Properties and coverage bill you
+**never** — so they were the missing layers, and they are free from here on.
+Also worth remembering: every real discovery to date (1-axis top 10, 65%
+thin pairs, the mute mid band, "k cannot do it") came from an INSTRUMENT a
+human read, not from an assertion. Nothing tripped. These two layers make a
+machine look.
+
+`test/properties.lisp` — 14 **metamorphic** properties over cohort seeds
+1–5 (120 twins each): the engine compared against ITSELF under a controlled
+mutation, so no invented couple ever has to be adjudicated and no ruling can
+make them stale. Symmetry; determinism; score strictly inside (0,1);
+**confidence moves the composite toward that axis's own score**
+(d(composite)/dw_j = (s_j − composite)/(W+k) — the strongest statement about
+what confidence MEANS here, true at every k); adding perfect agreement never
+hurts; confidence 0 ≡ absence; **veto is absolute** (perfect agreement on all
+seven axes does not un-veto); **coverage floor is absolute** (no score buys
+past it); gate ejects only `:ineligible`; pair ordering; sort order; findings
+well-formed; **payload key-set conformance** (the air gap's cheapest guard —
+the courier encodes whatever the plist holds, so a stray debug key would
+cross silently). 14/14, ~1s.
+
+`test/coverage.lisp` — four questions, over a 800-twin cohort PLUS all four
+fixture sets (both needed: the cohort generates no sexual axes by design, so
+the dealbreakers fixture is the only place that veto fires — it fires once).
+Results: **matrix cells reached 20/20, finding codes fired 11/11, codes
+declared in FINDINGS.md 11, reject branches exercised 7/7.** The
+**mute-cell audit** is the point: a cell scoring ≥ `:low-band-threshold`
+with no finding code tells HeyU nothing but generic `:maintenance`, which
+IS the bug fixed on 12-05. Such a cell now fails unless it is on
+`*mute-by-design*` (calm-dissect², secure² — "nothing to say") or
+`*mute-open-ruling*` (the three conflict-style cells), and the latter print
+as open questions every run rather than failing — same convention as the
+bench's `:unruled` cases. So the three open conflict cells now nag on every
+run until ruled on.
+
+**Both layers were MUTATION-TESTED, which is the only reason to trust a
+green suite.** Five deliberate engine breaks in a throwaway copy: dropped
+`abs` in scalar scoring → caught by symmetry; off-by-one in the floor →
+caught; `(> score 0.75)` buying past the floor → caught; a stray `:debug`
+payload key → caught; **deleting the `:reassurance-load` annotation →
+caught by the mute audit with the exact 12-05 complaint**; renaming a code
+so FINDINGS.md no longer documents it → caught. One mutation SURVIVED and
+should not be "fixed": `(> score 0.90)` past the floor is an **equivalent
+mutant** — at k=1.0 a two-axis pair maxes out at 0.8333 (two unit-weight
+axes agreeing perfectly), so 0.90 is unreachable and nothing could catch
+it. That ceiling is also why the floor was needed: 0.8333 clears the 0.75
+bar comfortably.
+
+NOT built from that advice, deliberately: layer 3 (population assertions —
+promote the cohort report's prose to tripwires: monotonic mean score vs
+coverage, zero single-axis pairs over the bar, bar-clear rate in a band)
+and the **`cohort-diff` instrument** (config A vs config B over one cohort,
+reporting who moved) — which is the one I'd want most, since every ruling
+this week assembled it by hand. Also advised: stop adding goldens; four is
+already more maintenance than their detection value, and their real worth
+turned out to be documentation.
 6. v2 pile (do NOT build now): hysteresis re-admit, Life Force composite, directional curiosity, `:cross` axis, axis-pair findings, pool sharding at scale (block pairs by dealbreaker compatibility before scoring; index is adapter-layer, a pure function of append-only axis_values, invalidated per twin at drain time, and provably equivalent to recomputation — CI asserts cold-cache run ≡ warm-cache run byte-for-byte. ANN prefilter stays a last resort behind all of that)
 
 ## Working Style
