@@ -76,6 +76,18 @@ INSERT INTO config (key, value) VALUES
     -- tunable without an engine deploy, like every other knob.
     ('prior-weight',                   1.0),
     ('prior',                          0.5),
+    -- Coverage FLOOR, live since 2026-12-05 (Danny): a pair must share
+    -- at least this many scored axes to be a match at all, at any
+    -- score. 1 is the original no-evidence guard; 3 bars the two-axis
+    -- pairs that were clearing HeyU's 0.75 bar.
+    --
+    -- This is a structural rule, not a knob to feel out, because
+    -- 'prior-weight' CANNOT express it: shrinkage prices total evidence
+    -- weight, so perfect agreement on two axes outscores good agreement
+    -- on seven at every k, and the k >= 2.5 that finally separates them
+    -- also sinks the bench's second good pair below the bar. Coverage
+    -- is therefore vetoed like a dealbreaker rather than priced.
+    ('min-shared-axes',                3),
     -- Active matrix-version pointers: tuning = INSERT new version rows
     -- above + UPDATE these pointers (the one mutable thing here).
     ('conflict-style-active-version',  1),   -- v1, see the cells above

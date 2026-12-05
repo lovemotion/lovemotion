@@ -50,51 +50,54 @@ does not touch.")
     :matrix-versions (:conflict-style 1 :attachment 0)
     :pool-size 4
     :matches
-    ((:twin-a "tw_foxtrot" :twin-b "tw_golf" :score 0.77692306
-      :findings
-      ((:axis :attachment :code :maintenance :detail 0.9 :severity :watch)
-       (:axis :chronotype :code :maintenance :detail 0.9 :severity :watch)))
-     (:twin-a "tw_delta" :twin-b "tw_echo" :score 0.7325581
+    ((:twin-a "tw_delta" :twin-b "tw_echo" :score 0.7325581
       :findings
       ((:axis :humor :code :low-band :detail 0.25 :severity :attention)
        (:axis :conflict-style :code :maintenance :detail 0.6
-        :severity :watch)))
-     (:twin-a "tw_delta" :twin-b "tw_foxtrot" :score 0.725
-      :findings
-      ((:axis :chronotype :code :maintenance :detail 0.8 :severity :watch)
-       (:axis :attachment :code :maintenance :detail 0.9 :severity :watch)))
-     (:twin-a "tw_echo" :twin-b "tw_foxtrot" :score 0.7229508
-      :findings
-      ((:axis :chronotype :code :maintenance :detail 0.7 :severity :watch)
-       (:axis :attachment :code :maintenance :detail 0.9 :severity :watch)))))
+        :severity :watch)))))
   "Blessed 2026-07-03; re-blessed 2026-07-12 (the pool product call:
-the gate ejects :ineligible, admits :unassessed) and again 2026-12-01
-for coverage pricing. THIS PAYLOAD IS THE REGRESSION TEST FOR THAT
-CHANGE, because the thing the previous blessing documented as a known
-defect is now visibly repaired:
+the gate ejects :ineligible, admits :unassessed), 2026-12-01 for
+coverage pricing, and 2026-12-05 for the COVERAGE FLOOR
+\(:min-shared-axes 3, Danny). Four matches became one.
 
-  evidence weight   pair               was      now     rank
-       5.45         delta x echo     0.7752   0.7326   4th -> 2nd
-       2.25         foxtrot x golf   0.9000   0.7769   1st -> 1st
-       2.05         echo x foxtrot   0.8317   0.7230   3rd -> 4th
-       1.80         delta x foxtrot  0.8500   0.7250   2nd -> 3rd
+The 12-01 blessing recorded a defect it could not fix, and this
+blessing is its closure. Then:
 
-Data-rich delta x echo (every axis shared, confidence-discounted to
-5.45 of weight) used to be LAST, outscored by all three of foxtrot's
-thin-overlap pairs; it now sits second, ahead of both. Each score is
-(evidence + 0.5) / (weight + 1.0) over the same evidence as before.
+  evidence weight   pair               12-01 score   rank
+       2.25         foxtrot x golf       0.7769      1st
+       5.45         delta x echo         0.7326      2nd
+       1.80         delta x foxtrot      0.7250      3rd
+       2.05         echo x foxtrot       0.7230      4th
 
-Not fully repaired, and deliberately recorded as such: foxtrot x golf
-still ranks first on 2.25 of weight, because its axes agree at 0.9 and
-one unit of prior cannot overcome that. Coverage is now PRICED, not
-decisive. Pushing further is a bigger lever (per-pair confidence in the
-payload, or a coverage floor) and stays on the v2 pile.
+foxtrot x golf still led the board on two shared axes and 2.25 of
+weight, because its axes agree at 0.9 and one unit of prior cannot
+overcome that. Worse, at 0.7769 it CLEARED HeyU's 0.75 reveal bar:
+two people would have been introduced on two axes.
 
-Everything else is unchanged and still covered: an :unassessed
-ADMISSION (foxtrot), a dealbreaker veto (golf vs both :yes twins, but
+It is now gone, with both other thin pairs, and data-rich delta x echo
+\(every axis shared, confidence-discounted to 5.45 of weight) is the
+only match left. Why a floor and not more shrinkage: raising
+:prior-weight cannot express this. Shrinkage prices total evidence
+weight, so perfect agreement on a little always outranks good
+agreement on a lot — measured, a pair agreeing perfectly on two light
+axes beats cole+dana at every k through 2.0, and the k >= 2.5 that
+finally separates them puts cole+dana at 0.727, below the bar. So
+coverage became a structural rule, like a dealbreaker: a fact about
+the pair that no score overrides.
+
+Still covered here: a dealbreaker veto (golf vs both :yes twins, but
 not vs foxtrot, whose family-plans is unobserved), a :low-band finding
 outranking its own :maintenance finding on the same axis (humor 0.25),
-and an :attention sorting before a :watch.")
+and an :attention sorting before a :watch.
+
+LOST here, deliberately: the :unassessed ADMISSION. foxtrot is still
+admitted to the pool (:pool-size 4 counts it) but every pair it had
+was thin, so it now matches nobody and this payload no longer proves
+that an :unassessed twin can be matched. That product rule is covered
+instead by the bench — beth_unsure is :unassessed, shares all seven
+axes, and matches (test/bench.lisp). If this fixture is ever enriched,
+giving foxtrot three shared axes with somebody would bring the
+coverage back here where it started.")
 
 (defparameter +golden-payload-dealbreakers+
   '(:contract-version 1

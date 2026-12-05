@@ -31,13 +31,20 @@
     (check "contract-version" (gethash "contract-version" wire) 1)
     (check "run-id" (gethash "run-id" wire) "run-local-0")
     (check "pool-size" (gethash "pool-size" wire) 2)
+    ;; conflict-style v1 active since 2026-12-01 (slow-burn x slow-burn).
     (check "matrix-versions/conflict-style"
-           (gethash "conflict-style" (gethash "matrix-versions" wire)) 0)
+           (gethash "conflict-style" (gethash "matrix-versions" wire)) 1)
     (check "matches count" (length (gethash "matches" wire)) 1)
     (check "twin-a" (gethash "twin-a" match) "tw_alpha")
     (check "twin-b" (gethash "twin-b" match) "tw_bravo")
-    ;; float32 must round-trip the blessed score exactly
-    (check "score" (gethash "score" match) 0.778125)
+    ;; float32 must round-trip the blessed score exactly. Tracks the
+    ;; BASE golden in test/golden.lisp: 0.778125 before coverage
+    ;; pricing, 0.7472222 since :prior-weight 1.0 (2026-12-01). Both
+    ;; this and the matrix version above were missed in that
+    ;; re-blessing, which left this test red for four days — the same
+    ;; class of miss as the seed file. When re-blessing a golden,
+    ;; grep the whole test/ directory for the old constants.
+    (check "score" (gethash "score" match) 0.7472222)
     (check "findings count" (length findings) 3)
     (check "weakest axis" (gethash "axis" worst) "humor")
     (check "weakest code" (gethash "code" worst) "maintenance")

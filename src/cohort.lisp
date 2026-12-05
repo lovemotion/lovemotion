@@ -318,14 +318,33 @@ out. Nothing is written anywhere and nothing is shipped."
       (format stream "scored axes known per twin: ~{~d:~d~^  ~}~%"
               (loop for n from 0 to 7 append (list n (gethash n counts 0)))))
 
-    ;; Pair fates.
-    (let* ((pool-size (getf payload :pool-size))
-           (total (/ (* pool-size (1- pool-size)) 2)))
+    ;; Pair fates, itemized. The floor's cost belongs on its own line:
+    ;; it is the difference between "we don't think so" and "we don't
+    ;; know enough to say", and those are not the same answer.
+    (let* ((pool (remove-if (lambda (tw)
+                              (eq (lovemotion:eligibility tw config)
+                                  :ineligible))
+                            twins))
+           (pool-size (length pool))
+           (total (/ (* pool-size (1- pool-size)) 2))
+           (floor-min (or (lovemotion::cfg config :min-shared-axes) 1))
+           (vetoed 0) (no-evidence 0) (below-floor 0))
+      (loop for (a . rest) on pool
+            do (dolist (b rest)
+                 (if (not (lovemotion::pair-compatible-p a b))
+                     (incf vetoed)
+                     (let ((n (length (nth-value 1 (lovemotion:score-pair
+                                                    a b config)))))
+                       (cond ((zerop n) (incf no-evidence))
+                             ((< n floor-min) (incf below-floor)))))))
       (format stream "~%pairs: ~d possible from a pool of ~d~%" total pool-size)
-      (format stream "  ~d matched (~,1f%), ~d vetoed or evidence-free~%"
-              (length matches)
-              (if (zerop total) 0.0 (* 100.0 (/ (length matches) total)))
-              (- total (length matches))))
+      (flet ((line (label n)
+               (format stream "  ~28a ~8d  ~5,1f%~%" label n
+                       (if (zerop total) 0.0 (* 100.0 (/ n total))))))
+        (line "matched" (length matches))
+        (line "vetoed (dealbreaker)" vetoed)
+        (line (format nil "below coverage floor (<~d)" floor-min) below-floor)
+        (line "no shared axis at all" no-evidence)))
 
     (when scores
       (format stream "~%score: min ~,3f  p25 ~,3f  median ~,3f  p75 ~,3f  p95 ~,3f  max ~,3f~%"

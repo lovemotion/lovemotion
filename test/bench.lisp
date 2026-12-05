@@ -256,7 +256,16 @@ contained pair, which is the point.")
    (bench-twin "beth_far" *beth*)
    ;; --- almost nothing known ---------------------------------------
    (bench-twin "thin_1" '(:work-ethic 0.80 :conflict-style :calm-dissect))
-   (bench-twin "thin_2" '(:work-ethic 0.80 :conflict-style :calm-dissect)))
+   (bench-twin "thin_2" '(:work-ethic 0.80 :conflict-style :calm-dissect))
+   ;; --- the adversarial two-axis pair ------------------------------
+   ;; Known on exactly two LIGHT axes and identical on both, at the
+   ;; highest confidence a real twin plausibly carries. This is the
+   ;; worst case for coverage: perfect agreement on a little. It beat
+   ;; cole+dana at every :prior-weight through 2.0, which is why the
+   ;; floor exists and raising k did not work. Deliberately carries no
+   ;; :work-ethic, so it is :unassessed and still pooled.
+   (bench-twin "duo_a" '(:chronotype 0.50 :curiosity 0.70) :confidence 0.95)
+   (bench-twin "duo_b" '(:chronotype 0.50 :curiosity 0.70) :confidence 0.95))
   "Nineteen invented people. Reconstructed 2026-12-04; scores verified
 equal to HeyU's msgpack cast pair-for-pair.")
 
@@ -276,6 +285,8 @@ detail), where verdict is one of:
   :ejected             a twin failed the eligibility gate; never pooled
   :veto                a dealbreaker fired; scored never, introduced never
   :no-evidence         no shared scored axis; not a match at all
+  :below-coverage-floor  shares some axes, but fewer than
+                       :min-shared-axes; not a match at any score
   :hold-low-score      scored, below HeyU's mirrored bar
   :hold-thin-evidence  clears the bar, but a twin is not `substantial?`
   :reveal              scored, clears the bar, both twins substantial"
@@ -295,6 +306,9 @@ detail), where verdict is one of:
        (multiple-value-bind (score axis-scores) (lovemotion:score-pair a b config)
          (cond
            ((null axis-scores) (values :no-evidence nil nil))
+           ((< (length axis-scores)
+               (or (lovemotion::cfg config :min-shared-axes) 1))
+            (values :below-coverage-floor score (length axis-scores)))
            ((< score (mirror :min-score))
             (values :hold-low-score score (length axis-scores)))
            ((not (and (substantial-p a) (substantial-p b)))
@@ -336,14 +350,25 @@ detail), where verdict is one of:
       no location axis, so this asserts the boundary holds.")
 
     ;; --- thin coverage must not impersonate a good match ----------
-    ("thin_1" "thin_2" :hold-low-score
-     "THE coverage-pricing property, and the reason :prior-weight is
-      1.0. Two twins agreeing perfectly on their ONE shared axis must
-      not outrank a pair known on seven. Before shrinkage this scored
-      1.00 and topped the board.")
-    ("thin_1" "beth" :hold-low-score
-     "Same property from the other side: one shared axis against a
-      fully-known twin.")
+    ("thin_1" "thin_2" :below-coverage-floor
+     "Two twins agreeing perfectly on their ONE shared axis. Before
+      coverage pricing this scored 1.00 and topped the board; with
+      :prior-weight 1.0 it fell to 0.724, below the bar but still a
+      match; with :min-shared-axes 3 (2026-12-05) it is not a match at
+      all. Three stages of the same argument.")
+    ("thin_1" "beth" :below-coverage-floor
+     "Same from the other side: one shared axis against a fully-known
+      twin. Floor-rejected regardless of how well that one axis
+      agrees, which is the point of a structural rule.")
+
+    ("duo_a" "duo_b" :below-coverage-floor
+     "THE case :min-shared-axes was raised for (Danny, 2026-12-05).
+      Two axes, perfect agreement, confidence 0.95 — it scored 0.828
+      at k=1.0 and cleared HeyU's bar on two axes. No :prior-weight
+      can fix it: it outscores cole+dana at every k through 2.0, and
+      k >= 2.5 separates them only by sinking cole+dana to 0.727,
+      below the bar. If this ever reverts to a match, the floor has
+      been lowered or bypassed.")
 
     ;; --- confidence, not value -------------------------------------
     ("adam" "beth_unsure" :hold-thin-evidence

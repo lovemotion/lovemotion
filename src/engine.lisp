@@ -37,6 +37,24 @@
     :low-band-threshold  0.50
     :min-findings        1
     :max-findings        4
+    ;; Coverage floor: a pair must share at least this many SCORED axes
+    ;; to be a match at all. 1 is the original no-evidence guard (zero
+    ;; shared axes ships zero findings, and a blank schedule is a lie).
+    ;;
+    ;; Raised to 3 on 2026-12-05 (Danny) because two-axis pairs were
+    ;; clearing HeyU's reveal bar. :prior-weight CANNOT express this —
+    ;; shrinkage prices total evidence weight, so a pair agreeing
+    ;; PERFECTLY on two axes outscores one agreeing well on seven at
+    ;; every k, and every k that sinks the thin pair sinks cole+dana
+    ;; with it (measured: separation needs k >= 2.5, where cole+dana is
+    ;; 0.727 and no longer introduced). Coverage is a structural
+    ;; question, so it gets a structural answer instead of a decimal.
+    ;;
+    ;; Counts AXES, not weight, because Danny rules at the ordinal level
+    ;; and "known on three of seven" is a sentence about people. A
+    ;; weight floor would price the 1.5x matrix axes more exactly; it is
+    ;; the obvious v2 refinement if axis-counting proves too blunt.
+    :min-shared-axes     3
     ;; Coverage/confidence pricing (prior shrinkage): the composite is
     ;; pulled toward :prior by :prior-weight pseudo-evidence, so a pair
     ;; sharing little, or known only weakly, cannot impersonate a
@@ -399,12 +417,25 @@ Spaces courier are adapters; this s-expression IS the payload."
                    when (pair-compatible-p a b)
                      do (multiple-value-bind (score axis-scores)
                             (score-pair a b config)
-                          ;; No shared observed axis -> no evidence -> not
-                          ;; a match. Emitting it would ship zero findings,
-                          ;; and every match ships >= 1 (a blank schedule is
-                          ;; a lie). Run 79c5bdbd (2026-07-12) shipped 153
-                          ;; of these before this guard existed.
-                          (when axis-scores
+                          ;; COVERAGE FLOOR (:min-shared-axes). Too little
+                          ;; shared evidence -> not a match, at any score.
+                          ;;
+                          ;; At 1 this is the original no-evidence guard:
+                          ;; zero shared axes would ship zero findings, and
+                          ;; every match ships >= 1 (a blank schedule is a
+                          ;; lie). Run 79c5bdbd (2026-07-12) shipped 153 of
+                          ;; those before the guard existed.
+                          ;;
+                          ;; Above 1 it also answers the question the
+                          ;; composite structurally cannot: how much must we
+                          ;; KNOW before introducing two people. A score
+                          ;; cannot carry that, because perfect agreement on
+                          ;; a little always beats good agreement on a lot.
+                          ;; Stage 2's vetoes are the same shape — a fact
+                          ;; about the pair that no amount of score
+                          ;; overrides.
+                          (when (>= (length axis-scores)
+                                    (or (cfg config :min-shared-axes) 1))
                             ;; Canonical pair order at the single write site.
                             ;; No triggers, no magic: one string<.
                             (let* ((swap (string> (twin-id a) (twin-id b)))
