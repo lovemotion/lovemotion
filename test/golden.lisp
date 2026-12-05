@@ -45,7 +45,7 @@ The score did not move — not by a digit — because attachment v1 moves
 no score. What moved is what HeyU is TOLD. Before, the most common
 attachment pairing in the pool emitted the same generic
 :maintenance/:watch that a textbook secure x secure pair emits, and
-Lexi writes prose from codes, so a real nameable dynamic was being
+HeyU's prose layer writes from codes, so a real nameable dynamic was being
 described as routine upkeep. The code now says which dynamic it is and
 :detail carries the value pair.
 Pool: alpha, bravo (charlie gated on work ethic 0.20 < floor 0.40).

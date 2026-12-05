@@ -1,7 +1,10 @@
 # LoveMotion Finding Codes
 
 Shared vocabulary between LoveMotion and HeyU. LoveMotion emits
-machine-readable codes; **HeyU/Lexi owns all prose**. Nothing in this
+machine-readable codes; **HeyU owns all prose**. The prose layer is
+whatever chatbot HeyU is running — Scout as of 2026-12, replacing Lexi
+and Atlas — and this contract deliberately does not name it: the
+boundary is with HeyU, not with a component HeyU can retire. Nothing in this
 document is user-facing copy — it defines what each code *means* so the
 prose layer can be written and tested against stable semantics.
 
@@ -92,3 +95,27 @@ every payload stamps `:matrix-versions`. Adding or changing a code is a
 new matrix version, never an edit to an existing one. HeyU should treat
 unknown codes as forward-compatible: render generic maintenance prose
 keyed on severity until the vocabulary catches up.
+
+**That forward-compatibility is a property of HeyU's implementation,
+not a law of the universe.** It is what makes adding a code safe
+without a round trip, so it is worth re-checking whenever HeyU replaces
+the prose layer — as happened 2026-12 when Scout replaced Lexi and
+Atlas. A new implementation inherits the contract but not necessarily
+the behaviour. Codes added after the last verified handover, and
+therefore the ones a fresh prose layer is least likely to know:
+
+| code | added | note |
+|------|-------|------|
+| `:quiet-cold-war` | conflict v1, 2026-12-01 | retained from v0, but its cell score moved 0.20 → 0.60, so it now fires on a pairing HeyU sees as *good* |
+| `:reassurance-load` | attachment v1, 2026-12-05 | brand new |
+| `:closeness-asymmetry` | attachment v1, 2026-12-05 | brand new |
+
+Also newly true as of attachment v1: the `:attachment` axis can now
+carry a **categorical pair** as `:detail` (e.g. `(:secure :anxious)`)
+where before it only ever carried a bare score. `:conflict-style`
+already did this, so the shape is not new to the wire — but it is new
+on that axis, and a decoder that special-cased attachment details as
+numeric would be surprised.
+
+Nothing is live while matching is paused, so this is a "before the pipe
+reopens" item, not an outage.

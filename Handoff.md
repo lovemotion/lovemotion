@@ -89,7 +89,9 @@ dis×dis .15 (:dual-disorganized :structural)
 
 ## Findings (the "maintenance schedule" — key product discovery)
 
-- LoveMotion emits machine-readable finding codes; HeyU/Lexi owns ALL prose.
+- LoveMotion emits machine-readable finding codes; HeyU owns ALL prose.
+  (The prose layer is HeyU's chatbot: Lexi + Atlas originally, Scout from
+  2026-12. The contract names HeyU, never the bot.)
   LoveMotion stays deterministic, no LLM dependency, testable with `equal`.
 - Finding = (:axis :code :detail :severity) with severity ∈
   :watch | :attention | :structural (exactly three levels).

@@ -189,7 +189,7 @@ carried by six strong axes. The instinct was right, but the defect was
 not the score: those two cells were MUTE. Being above the 0.50 low-band
 threshold and carrying no annotation, the only thing they emitted was
 the generic :maintenance/:watch that a secure x secure pair also emits.
-Lexi writes prose from codes, so an avoidant/secure pairing was being
+HeyU's prose layer writes from codes, so an avoidant/secure pairing was being
 described as routine maintenance.
 
 The scores stay because lowering them cannot be made to fit. To stop
@@ -209,8 +209,8 @@ Both new codes are :watch deliberately — FINDINGS.md defines that as
 a pairing the literature treats as viable but not effortless.
 
 Safe to ship without HeyU coordination: FINDINGS.md makes unknown codes
-forward-compatible, so Lexi renders generic severity-keyed prose until
-it learns them — exactly what ships today, improving when it catches up.
+forward-compatible, so HeyU's prose layer renders generic severity-keyed
+prose until it learns them — exactly what ships today, improving when it catches up.
 
 The mid band is mute in the CONFLICT matrix too (direct-loud x
 direct-loud 0.70, slow-burn x calm-dissect 0.60, avoid-explode x
