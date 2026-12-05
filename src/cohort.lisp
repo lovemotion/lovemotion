@@ -33,7 +33,15 @@
   (:export #:make-cohort
            #:cohort-report
            #:*archetypes*
-           #:*coverage-mix*))
+           #:*coverage-mix*
+           ;; cohort-diff.lisp — the tuning instrument
+           #:cohort-diff
+           #:cohort-diff-cli
+           #:make-arm
+           #:tweak
+           #:scenario
+           #:scenario-names
+           #:*scenarios*))
 
 (in-package :lovemotion.cohort)
 

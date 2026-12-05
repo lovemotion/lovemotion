@@ -44,6 +44,10 @@ src/
   cohort.lisp        — synthetic cohorts: hundreds of invented twins from
                        archetypes + coverage tiers, deterministic from a seed,
                        + population report (deploy/cohort-report.sh). Pure.
+  cohort-diff.lisp   — THE TUNING INSTRUMENT: one cohort through two engine
+                       configurations, reporting who moved. Config knobs AND
+                       matrix contents (progv over the matrix defparameters),
+                       named scenarios (deploy/cohort-diff.sh). Pure.
   lab.lisp           — cohorts through the real Postgres path into
                        lovemotion_lab ONLY (name-suffix guard), incl. replay
                        verification (deploy/lab-run.sh)
@@ -72,6 +76,12 @@ deploy/bench-run.sh
 
 # The layers that never need re-blessing: ~1.7s, pure.
 deploy/invariants-run.sh
+
+# Who moves if I change this? Read the "the bar" section first.
+deploy/cohort-diff.sh 1000 1 floor-1       # what the coverage floor did
+deploy/cohort-diff.sh 600 1 attachment-v0  # what attachment v1 did
+deploy/cohort-diff.sh 600 1 k-2            # what raising k would do
+deploy/cohort-diff.sh                      # lists the scenarios
 
 # Populations: what the engine does to hundreds of invented people.
 deploy/cohort-report.sh 1000 1     # size, seed — pure, no DB, ~2.4s
@@ -310,6 +320,51 @@ reporting who moved) — which is the one I'd want most, since every ruling
 this week assembled it by hand. Also advised: stop adding goldens; four is
 already more maintenance than their detection value, and their real worth
 turned out to be documentation.
+**COHORT-DIFF 2026-12-05** (the instrument every ruling this week
+assembled by hand). `src/cohort-diff.lisp` + `deploy/cohort-diff.sh`: one
+cohort through TWO engine configurations, reporting who moved. **Not a
+test** — nothing passes, nothing fails, nothing is re-blessed; the output
+is for arguing with. **Read the "the bar" section first:** mean scores
+drifting is interesting, but a pair crossing 0.74 → 0.76 is an
+introduction the change CREATES, and that is the product. Sections: pool,
+pair-fate table with deltas, matched-set gained/lost/moved, the bar
+(crossed up / crossed down / newly matched above / no longer matched),
+biggest movers, finding-code deltas with codes that start or stop firing,
+pairs whose code SET changed, and twins whose match count changed.
+**Matrices as well as config knobs:** `matrix-for` reads the matrix
+defparameters at call time, so an arm rebinds them with `progv` — "what
+would conflict v2 do?" is answerable BEFORE any of the four writes a real
+flip needs. (In such a run `*matrix-versions*` still stamps the live
+version, a harmless lie since nothing here builds a payload for anybody —
+do not copy the trick into shipping code.) Named scenarios so the common
+questions are one word: `baseline k-0 k-2 k-2.5 floor-1 floor-2 floor-4
+low-band-0.6 conflict-v0 attachment-v0`. Measured: 1000 twins, two arms,
+**2.4s and 114MB peak** — fine on this box.
+**VALIDATED against the hand-measured history, which is why it can be
+trusted:** `floor-1` at 1000/seed 1 reproduces 12-05's figures exactly —
+83,648 matched at floor 3, 242,497 at floor 1, 158,849 below floor, and
+**625** pairs newly over the bar (the recorded "625 of 55,366"). Its own
+pair walk therefore agrees with `run-matching` to the integer.
+`attachment-v0` confirms the 12-05 ruling mechanically: **0 pairs moved,
+matched set identical, 2,950 pairs told something different** — the
+report prints ANNOTATION-ONLY only when scores AND the matched set are
+unchanged, which the floor scenario is not (it moves no score while
+gaining 158,849 matches). `conflict-v0` shows the 12-01 flip created 15
+introductions at 600 twins. `k-2` prevents 1,144 of 1,295 introductions
+(88%) while leaving every finding code untouched — shrinkage moves the
+composite, not per-axis scores.
+**NEW FINDING, from the tool's first real use:** attachment v1 was ruled
+"annotate, move no score", and that is true of SCORES — but it is not
+true that nothing else changed. Annotating a cell ADDS a finding, and
+`:max-findings` is a hard cap of 4: matches hitting the cap went 316 → 592
+at 400 twins. The sort is severity desc then axis score ASC, so among
+equal-severity findings the cap truncates the HIGHEST-scoring axis —
+and `:asymmetric-pairing`'s cell is 0.80. Net effect: **attachment v1
+silently pushed 9 conflict-style annotations off the wire** (1409 → 1400,
+0.6%). Small, probably fine, nobody could see it before. Generalizable:
+**under a hard findings cap, adding an annotation DISPLACES other
+annotations at equal severity.** Worth re-checking whenever a matrix
+gains codes — conflict-style v2 will do exactly this again.
 6. v2 pile (do NOT build now): hysteresis re-admit, Life Force composite, directional curiosity, `:cross` axis, axis-pair findings, pool sharding at scale (block pairs by dealbreaker compatibility before scoring; index is adapter-layer, a pure function of append-only axis_values, invalidated per twin at drain time, and provably equivalent to recomputation — CI asserts cold-cache run ≡ warm-cache run byte-for-byte. ANN prefilter stays a last resort behind all of that)
 
 ## Working Style

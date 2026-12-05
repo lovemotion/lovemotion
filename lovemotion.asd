@@ -27,10 +27,11 @@
                (error "GOLDEN-TEST-FAILED — engine payload no longer matches the blessed payload in test/golden.lisp"))))
 
 (defsystem "lovemotion/cohort"
-  :description "Synthetic cohorts for the clean room: hundreds of invented twins, deterministic from a seed, plus a population report. Pure — no DB, no transport, nothing it could ship."
+  :description "Synthetic cohorts for the clean room: hundreds of invented twins, deterministic from a seed, a population report, and cohort-diff — one cohort through two engine configurations, reporting who moved. Pure — no DB, no transport, nothing it could ship."
   :depends-on ("lovemotion")
   :components ((:module "src"
-                :components ((:file "cohort")))))
+                :components ((:file "cohort")
+                             (:file "cohort-diff" :depends-on ("cohort"))))))
 
 (defsystem "lovemotion/lab"
   :description "Synthetic cohorts through the real Postgres path, into a guarded lab database only. No transport dependency — nothing here can ship."
