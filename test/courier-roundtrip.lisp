@@ -31,9 +31,12 @@
     (check "contract-version" (gethash "contract-version" wire) 1)
     (check "run-id" (gethash "run-id" wire) "run-local-0")
     (check "pool-size" (gethash "pool-size" wire) 2)
-    ;; conflict-style v1 active since 2026-12-01 (slow-burn x slow-burn).
+    ;; conflict-style v1 active since 2026-12-01 (slow-burn x slow-burn);
+    ;; attachment v1 since 2026-12-05 (mid-band cell annotations).
     (check "matrix-versions/conflict-style"
            (gethash "conflict-style" (gethash "matrix-versions" wire)) 1)
+    (check "matrix-versions/attachment"
+           (gethash "attachment" (gethash "matrix-versions" wire)) 1)
     (check "matches count" (length (gethash "matches" wire)) 1)
     (check "twin-a" (gethash "twin-a" match) "tw_alpha")
     (check "twin-b" (gethash "twin-b" match) "tw_bravo")
@@ -53,6 +56,17 @@
     (check "annotated code" (gethash "code" annotated) "asymmetric-pairing")
     (check "annotated detail" (gethash "detail" annotated)
            #("direct-loud" "calm-dissect"))
+    ;; attachment v1's mid-band annotation, across the wire. alpha is
+    ;; secure and bravo anxious, so this is the cell added 2026-12-05;
+    ;; before it, this finding was a generic :maintenance carrying a
+    ;; bare score. A categorical PAIR as :detail where a number used to
+    ;; be is the shape change HeyU's decoder has to tolerate.
+    (let ((attachment (aref findings 1)))
+      (check "attachment axis" (gethash "axis" attachment) "attachment")
+      (check "attachment code" (gethash "code" attachment) "reassurance-load")
+      (check "attachment detail" (gethash "detail" attachment)
+             #("secure" "anxious"))
+      (check "attachment severity" (gethash "severity" attachment) "watch"))
     (cond ((null *failures*)
            (format t "~&COURIER-ROUNDTRIP-OK (~d bytes)~%"
                    (length (lovemotion.courier:payload->bytes payload)))

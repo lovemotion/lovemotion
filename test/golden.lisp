@@ -21,17 +21,33 @@
 (defparameter +golden-payload+
   '(:contract-version 1
     :run-id "run-local-0"
-    :matrix-versions (:conflict-style 1 :attachment 0)
+    :matrix-versions (:conflict-style 1 :attachment 1)
     :pool-size 2
     :matches
     ((:twin-a "tw_alpha" :twin-b "tw_bravo" :score 0.7472222
       :findings
       ((:axis :humor :code :maintenance :detail 0.5 :severity :watch)
-       (:axis :attachment :code :maintenance :detail 0.65 :severity :watch)
+       (:axis :attachment :code :reassurance-load
+        :detail (:secure :anxious) :severity :watch)
        (:axis :conflict-style :code :asymmetric-pairing
         :detail (:direct-loud :calm-dissect) :severity :watch)))))
   "Blessed 2026-07-02; re-blessed 2026-12-01 for coverage pricing
-\(:prior-weight 1.0) and conflict-matrix v1.
+\(:prior-weight 1.0) and conflict-matrix v1, and 2026-12-05 for
+attachment-matrix v1.
+
+THE 12-05 RE-BLESSING IS THIS PAYLOAD'S WHOLE POINT NOW. alpha is
+:secure and bravo is :anxious, so this is the fixture set's live
+secure x anxious pairing, and the change is visible in one finding:
+
+  attachment  :maintenance 0.65  ->  :reassurance-load (:secure :anxious)
+
+The score did not move — not by a digit — because attachment v1 moves
+no score. What moved is what HeyU is TOLD. Before, the most common
+attachment pairing in the pool emitted the same generic
+:maintenance/:watch that a textbook secure x secure pair emits, and
+Lexi writes prose from codes, so a real nameable dynamic was being
+described as routine upkeep. The code now says which dynamic it is and
+:detail carries the value pair.
 Pool: alpha, bravo (charlie gated on work ethic 0.20 < floor 0.40).
 Composite 0.7472222 = (6.225 + 1.0 x 0.5) / (8.0 + 1.0): the same 6.225
 of evidence over the same 8.0 of weight as the 2026-07-02 blessing,
@@ -47,7 +63,7 @@ does not touch.")
 (defparameter +golden-payload-mixed+
   '(:contract-version 1
     :run-id "run-local-mixed-0"
-    :matrix-versions (:conflict-style 1 :attachment 0)
+    :matrix-versions (:conflict-style 1 :attachment 1)
     :pool-size 4
     :matches
     ((:twin-a "tw_delta" :twin-b "tw_echo" :score 0.7325581
@@ -102,7 +118,7 @@ coverage back here where it started.")
 (defparameter +golden-payload-dealbreakers+
   '(:contract-version 1
     :run-id "run-local-dealbreakers-0"
-    :matrix-versions (:conflict-style 1 :attachment 0)
+    :matrix-versions (:conflict-style 1 :attachment 1)
     :pool-size 4
     :matches
     ((:twin-a "tw_india" :twin-b "tw_kilo" :score 0.9111111
@@ -129,7 +145,7 @@ bit-for-bit unchanged by both 2026-12-01 edits.")
 (defparameter +golden-payload-slow-burn+
   '(:contract-version 1
     :run-id "run-local-slow-burn-0"
-    :matrix-versions (:conflict-style 1 :attachment 0)
+    :matrix-versions (:conflict-style 1 :attachment 1)
     :pool-size 2
     :matches
     ((:twin-a "tw_lima" :twin-b "tw_mike" :score 0.8611111

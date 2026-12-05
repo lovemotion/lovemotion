@@ -57,10 +57,33 @@ is the pair of categorical values, e.g. `(:direct-loud :calm-dissect)`.
 
 | code | pairing | severity | dynamic |
 |------|---------|----------|---------|
+| `:reassurance-load` | secure × anxious | `:watch` | The secure partner supplies most of the reassurance. A viable pairing — the secure partner's steadiness is what makes it work — but the supplying is real labour and goes unnoticed precisely because it works. *(attachment v1, 2026-12-05)* |
+| `:closeness-asymmetry` | secure × avoidant | `:watch` | One partner's need for closeness meets the other's need for distance, and the secure partner does most of the bridging. Not a failure dynamic; an asymmetry that wants naming before it gets read as indifference. *(attachment v1, 2026-12-05)* |
 | `:stabilizer-load` | secure × disorganized | `:attention` | The secure partner carries a persistent stabilizing load; sustainable only if acknowledged. |
 | `:pursue-withdraw` | anxious × avoidant | `:structural` | The classic pursue–withdraw loop: anxiety triggers avoidance triggers anxiety. |
 | `:intimacy-starved` | avoidant × avoidant | `:attention` | Mutually comfortable distance can quietly become no intimacy at all. |
 | `:dual-disorganized` | disorganized × disorganized | `:structural` | Neither partner has a reliable regulation strategy; volatility compounds. |
+
+### The mid band
+
+Matrix annotations started life on the *bad* cells only. Everything
+below `:low-band-threshold` (0.50) already emits the generic
+`:low-band` at `:attention`, and the top cells (secure × secure,
+calm-dissect × calm-dissect) have nothing to say. That left the middle
+— cells the matrix has an opinion about, scoring too well for
+`:low-band` to fire — emitting nothing but the generic `:maintenance`,
+indistinguishable from a textbook-good pairing.
+
+Attachment v1 (2026-12-05) closed that for `:attachment`. The same gap
+is still open in `:conflict-style`: direct-loud × direct-loud (0.70),
+slow-burn × calm-dissect (0.60) and avoid-explode × calm-dissect
+(0.50) are mute. Deliberately left for a separate ruling — one matrix
+per ordinal decision.
+
+Within an axis, severity now tracks the cell score, which is the
+property to preserve when adding codes: `:watch` for workable-but-not-
+effortless, `:attention` for a known friction pattern, `:structural`
+for a documented failure dynamic.
 
 ## Versioning
 

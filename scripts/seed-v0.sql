@@ -33,7 +33,25 @@ INSERT INTO matrix_cells (axis_id, version, value_a, value_b, score, finding_cod
     ('attachment', 0, 'anxious',      'disorganized', 0.20, NULL, NULL),
     ('attachment', 0, 'avoidant',     'avoidant',     0.30, 'intimacy-starved', 'attention'),
     ('attachment', 0, 'avoidant',     'disorganized', 0.25, NULL, NULL),
-    ('attachment', 0, 'disorganized', 'disorganized', 0.15, 'dual-disorganized', 'structural');
+    ('attachment', 0, 'disorganized', 'disorganized', 0.15, 'dual-disorganized', 'structural'),
+
+    -- attachment v1, active 2026-12-05 (Danny). EVERY SCORE IS
+    -- IDENTICAL TO v0: this version annotates the two mid-band cells
+    -- and moves nothing, so no match or reveal changes — only what
+    -- HeyU is told about them. Above the 0.50 low-band threshold and
+    -- carrying no code, secure x anxious and secure x avoidant had
+    -- been emitting the same generic ':maintenance' a textbook
+    -- secure x secure pair emits. v0 is retained above, never edited.
+    ('attachment', 1, 'secure',       'secure',       0.90, NULL, NULL),
+    ('attachment', 1, 'secure',       'anxious',      0.65, 'reassurance-load', 'watch'),
+    ('attachment', 1, 'secure',       'avoidant',     0.60, 'closeness-asymmetry', 'watch'),
+    ('attachment', 1, 'secure',       'disorganized', 0.45, 'stabilizer-load', 'attention'),
+    ('attachment', 1, 'anxious',      'anxious',      0.35, NULL, NULL),
+    ('attachment', 1, 'anxious',      'avoidant',     0.20, 'pursue-withdraw', 'structural'),
+    ('attachment', 1, 'anxious',      'disorganized', 0.20, NULL, NULL),
+    ('attachment', 1, 'avoidant',     'avoidant',     0.30, 'intimacy-starved', 'attention'),
+    ('attachment', 1, 'avoidant',     'disorganized', 0.25, NULL, NULL),
+    ('attachment', 1, 'disorganized', 'disorganized', 0.15, 'dual-disorganized', 'structural');
 
 -- conflict-style v1 — ACTIVE since 2026-12-01. The v0 rows above are
 -- retained verbatim: matrices are immutable by rule, so tuning is a NEW
@@ -91,4 +109,4 @@ INSERT INTO config (key, value) VALUES
     -- Active matrix-version pointers: tuning = INSERT new version rows
     -- above + UPDATE these pointers (the one mutable thing here).
     ('conflict-style-active-version',  1),   -- v1, see the cells above
-    ('attachment-active-version',      0);
+    ('attachment-active-version',      1);   -- v1, see the cells above

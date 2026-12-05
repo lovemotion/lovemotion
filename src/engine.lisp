@@ -161,12 +161,68 @@ workable, while pairing either with a calm dissector is no worse.")
     ((:disorganized . :disorganized) . (:score 0.15 :finding :dual-disorganized
                                         :severity :structural))))
 
+(defparameter *attachment-matrix-v1*
+  '(((:secure       . :secure)       . (:score 0.90))
+    ((:secure       . :anxious)      . (:score 0.65 :finding :reassurance-load
+                                        :severity :watch))
+    ((:secure       . :avoidant)     . (:score 0.60 :finding :closeness-asymmetry
+                                        :severity :watch))
+    ((:secure       . :disorganized) . (:score 0.45 :finding :stabilizer-load
+                                        :severity :attention))
+    ((:anxious      . :anxious)      . (:score 0.35))
+    ((:anxious      . :avoidant)     . (:score 0.20 :finding :pursue-withdraw
+                                        :severity :structural))
+    ((:anxious      . :disorganized) . (:score 0.20))
+    ((:avoidant     . :avoidant)     . (:score 0.30 :finding :intimacy-starved
+                                        :severity :attention))
+    ((:avoidant     . :disorganized) . (:score 0.25))
+    ((:disorganized . :disorganized) . (:score 0.15 :finding :dual-disorganized
+                                        :severity :structural)))
+  "v1, active 2026-12-05. EVERY SCORE IS IDENTICAL TO v0 — this version
+adds two cell annotations and moves nothing. Nobody's match or reveal
+changes; what changes is what HeyU is told about them.
+
+Danny flagged two pairs the bench had been printing as open ordinal
+questions: secure x avoidant (pair score 0.765) and secure x anxious
+\(0.773), both clearing HeyU's 0.75 bar on one mediocre attachment read
+carried by six strong axes. The instinct was right, but the defect was
+not the score: those two cells were MUTE. Being above the 0.50 low-band
+threshold and carrying no annotation, the only thing they emitted was
+the generic :maintenance/:watch that a secure x secure pair also emits.
+Lexi writes prose from codes, so an avoidant/secure pairing was being
+described as routine maintenance.
+
+The scores stay because lowering them cannot be made to fit. To stop
+either pair clearing the bar, both cells must fall to <= 0.50 (measured
+2026-12-05) against secure x disorganized at 0.45 — which would say a
+secure partner paired with anxious, avoidant or disorganized is all
+about the same work, erasing the ordinal structure this matrix exists
+to express, and running against the direction of the attachment
+literature, where a secure partner buffers an insecure one.
+
+Severity now tracks the scores, which is the gradient v0 was missing:
+  :watch      0.65 / 0.60  secure x anxious / avoidant
+  :attention  0.45         secure x disorganized
+  :structural 0.20         anxious x avoidant
+Both new codes are :watch deliberately — FINDINGS.md defines that as
+\"normal maintenance, nothing is wrong\", which is the honest reading of
+a pairing the literature treats as viable but not effortless.
+
+Safe to ship without HeyU coordination: FINDINGS.md makes unknown codes
+forward-compatible, so Lexi renders generic severity-keyed prose until
+it learns them — exactly what ships today, improving when it catches up.
+
+The mid band is mute in the CONFLICT matrix too (direct-loud x
+direct-loud 0.70, slow-burn x calm-dissect 0.60, avoid-explode x
+calm-dissect 0.50). Same gap, deliberately NOT bundled here: Danny
+ruled attachment only, one matrix per ordinal decision.")
+
 (defun matrix-for (axis-id)
   (ecase axis-id
     ;; Active pointer. v0 is retained above, never edited (iron rule);
     ;; rolling back is this one line plus the DB config pointer.
     (:conflict-style (values *conflict-matrix-v1* *conflict-order*))
-    (:attachment     (values *attachment-matrix-v0* *attachment-order*))))
+    (:attachment     (values *attachment-matrix-v1* *attachment-order*))))
 
 (defun matrix-cell (axis-id a b)
   "Cell plist (:score s [:finding code :severity sev]) for values A, B."
@@ -177,9 +233,10 @@ workable, while pairing either with a calm dissector is no worse.")
       (cdr cell))))
 
 (defparameter *matrix-versions*
-  '(:conflict-style 1 :attachment 0)
+  '(:conflict-style 1 :attachment 1)
   "Stamped into every payload. conflict-style v1 active 2026-12-01
-(slow-burn x slow-burn); attachment still literature-seeded v0.")
+(slow-burn x slow-burn); attachment v1 active 2026-12-05 (two mid-band
+cell annotations, every score identical to v0).")
 
 ;;; ---------------------------------------------------------------------
 ;;; Stage 1 — eligibility gate (pool construction)

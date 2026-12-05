@@ -409,17 +409,24 @@ detail), where verdict is one of:
      "Four scalars pushed apart, everything else identical. Checks the
       scalar axes can still sink a pair on their own.")
 
-    ;; --- judgment calls nobody has ruled on ------------------------
-    ("adam" "beth_avoidant" (:reveal :unruled)
-     "Secure x avoidant is a mediocre attachment cell (0.60) carried
-      over the bar to 0.765 by six near-perfect other axes. Arguably
-      right — one weak axis among many strong ones — but it is an
-      ordinal question Danny has not ruled on, and attachment is still
-      literature-seeded v0. Flagged, not hidden.")
-    ("adam_anxious" "beth" (:reveal :unruled)
-     "Anxious x secure (0.65) clears at 0.773. Same open question: how
-      much should a single weak attachment read cost a pair that is
-      otherwise excellent?"))
+    ;; --- the mid-band attachment ruling (Danny, 2026-12-05) --------
+    ;; Both of these were :unruled until 2026-12-05. The ruling:
+    ;; the SCORES are right and these pairs should be introduced; the
+    ;; defect was that the cells were MUTE. Attachment v1 annotates
+    ;; them and moves no score, so both still reveal — but they now
+    ;; say what they are. The finding codes are asserted in
+    ;; CHECK-INVARIANTS, which is where this ruling actually bites.
+    ("adam" "beth_avoidant" :reveal
+     "Secure x avoidant, 0.60 cell, pair 0.765. Kept revealing because
+      lowering it cannot be made to fit: the cell must fall to <= 0.50
+      to hold this pair, against secure x disorganized at 0.45, which
+      would say a secure partner paired with anxious, avoidant or
+      disorganized is all much the same work. It also runs against the
+      literature, where a secure partner buffers an insecure one. So
+      it reveals, carrying :closeness-asymmetry.")
+    ("adam_anxious" "beth" :reveal
+     "Anxious x secure, 0.65 cell, pair 0.773. Same ruling, same
+      arithmetic; carries :reassurance-load."))
   "The scoreboard. Ordinal expectations over named cases.")
 
 ;;; ---------------------------------------------------------------------
@@ -462,7 +469,17 @@ detail), where verdict is one of:
                        :mutual-detonation)
                       ("tw_bench_adam_anxious" "tw_bench_beth_avoidant"
                        :pursue-withdraw)
-                      ("tw_bench_cole" "tw_bench_dana" :quiet-cold-war)))
+                      ("tw_bench_cole" "tw_bench_dana" :quiet-cold-war)
+                      ;; attachment v1's mid band (Danny, 2026-12-05).
+                      ;; These two pairs are REVEALED, so the code is
+                      ;; the only thing standing between HeyU and
+                      ;; describing a real dynamic as routine upkeep.
+                      ;; If either reverts to :maintenance, the
+                      ;; annotation has been lost.
+                      ("tw_bench_adam" "tw_bench_beth_avoidant"
+                       :closeness-asymmetry)
+                      ("tw_bench_adam_anxious" "tw_bench_beth"
+                       :reassurance-load)))
         (destructuring-bind (id-a id-b code) spec
           (let ((m (find-if (lambda (m)
                               (and (member (getf m :twin-a) (list id-a id-b)
