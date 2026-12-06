@@ -27,6 +27,13 @@ set -a
 [ -r /etc/lovemotion/env ] && . /etc/lovemotion/env
 [ -f .env ] && . ./.env
 LM_DB_NAME=lovemotion_lab
+# The lane must agree with the database, or lovemotion.batch:assert-lane
+# refuses the run. It caught this script on its first contact: pinning the
+# lab DB while leaving the lane at its v1 default IS a crossed lane, and
+# the guard was right to stop it. Shipping stays off regardless — these
+# tests use a local-directory transport, never the bucket.
+LM_COURIER_LANE=test
+LM_COURIER_SHIP=0
 set +a
 
 case "$LM_DB_NAME" in

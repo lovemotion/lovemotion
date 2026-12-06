@@ -79,6 +79,12 @@ jobs:
             --eval '(ql:quickload :lovemotion/invariants :silent t)' \
             --eval '(asdf:test-system :lovemotion/invariants)'
 
+      - name: Courier lane guards (pure; crossed lane must be refused)
+        run: |
+          sbcl --non-interactive --load ~/.quicklisp/setup.lisp \
+            --eval '(push #p"./" asdf:*central-registry*)' \
+            --eval '(ql:quickload :lovemotion/lane-test)' \
+            --eval '(asdf:test-system :lovemotion/lane-test)'
       - name: Courier round-trip
         run: |
           sbcl --non-interactive --load ~/quicklisp/setup.lisp \

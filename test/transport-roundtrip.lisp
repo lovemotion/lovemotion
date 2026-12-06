@@ -100,7 +100,7 @@ payload->bytes produces — transport is a dumb copy."
            (lovemotion.courier:payload->bytes payload))
     (check "matches listing sees only matches"
            (lovemotion.transport:courier-list
-            transport lovemotion.transport:+matches-prefix+)
+            transport (lovemotion.transport:matches-prefix))
            (list key))))
 
 (defun malformed-batch-bytes ()

@@ -24,8 +24,11 @@
            #:make-spaces-transport
            #:make-spaces-transport-from-env
            ;; key logic (pure)
-           #:+matches-prefix+
-           #:+twins-prefix+
+           #:lane
+           #:*lane*
+           #:*lanes*
+           #:matches-prefix
+           #:twins-prefix
            #:matches-key
            #:twin-batch-key
            #:keys-after
@@ -41,8 +44,55 @@
 ;;; the property the cursor handshake rides on; guard it here.
 ;;; ---------------------------------------------------------------------
 
-(defparameter +matches-prefix+ "matches/v1/")
-(defparameter +twins-prefix+ "twins/v1/")
+;;; ---------------------------------------------------------------------
+;;; The LANE
+;;;
+;;; One knob, two derived prefixes. Deliberately NOT two independent
+;;; environment variables: with two you can set `twins/test/' against
+;;; `matches/v1/' and spend an evening wondering why HeyU never sees
+;;; anything. With one, a mismatched pair is unrepresentable.
+;;;
+;;; "v1"   — the production lane. Real twins from real HeyU users in,
+;;;          real matches out, which HeyU resolves to real people.
+;;; "test" — the shared test lane. Invented twins in, matches out, read
+;;;          by HeyU's reader. Same bucket, same codec, same handshake,
+;;;          same key format — a completely separate conversation.
+;;;
+;;; The allowlist is the point: a typo must not silently create a third
+;;; lane that nobody is reading, and a lane name reaches a URL path, so
+;;; it is never interpolated unchecked.
+;;;
+;;; Which lane may talk to which DATABASE is not decided here — that
+;;; cross-check lives in `lovemotion.batch:assert-lane', because only
+;;; the batch knows both halves.
+;;; ---------------------------------------------------------------------
+
+(defparameter *lanes* '("v1" "test")
+  "The only lane names that exist. Adding one is a COURIER.md change
+first: both sides must agree on a prefix before either writes to it.")
+
+(defparameter *lane* nil
+  "Overrides LM_COURIER_LANE when non-nil. For tests and the REPL;
+every shipping path leaves this alone and sets the environment.")
+
+(defun lane ()
+  "The active lane, from *LANE* or LM_COURIER_LANE, defaulting to v1.
+Defaults to production on purpose: a missing variable must not quietly
+redirect real twins into a test prefix where nobody would look for
+them. The test lane is always an explicit act."
+  (let ((v (or *lane*
+               (let ((e (uiop:getenv "LM_COURIER_LANE")))
+                 (and e (plusp (length e)) e))
+               "v1")))
+    (unless (member v *lanes* :test #'string=)
+      (error "LM_COURIER_LANE=~s is not a lane. Known lanes: ~{~s~^, ~}. ~
+              A lane name becomes part of a bucket key, so it is checked ~
+              against an allowlist rather than interpolated."
+             v *lanes*))
+    v))
+
+(defun matches-prefix () (format nil "matches/~a/" (lane)))
+(defun twins-prefix () (format nil "twins/~a/" (lane)))
 
 (defun utc-stamp (universal-time)
   "Basic ISO-8601 UTC: 20260704T031500Z. Fixed width so keys sort."
@@ -60,11 +110,11 @@ through — they already carry their own name."
 
 (defun matches-key (run-id shipped-at)
   (format nil "~a~a-~a.msgpack"
-          +matches-prefix+ (utc-stamp shipped-at) (id-slug "run" run-id)))
+          (matches-prefix) (utc-stamp shipped-at) (id-slug "run" run-id)))
 
 (defun twin-batch-key (batch-id generated-at)
   (format nil "~a~a-~a.msgpack"
-          +twins-prefix+ (utc-stamp generated-at) (id-slug "batch" batch-id)))
+          (twins-prefix) (utc-stamp generated-at) (id-slug "batch" batch-id)))
 
 (defun keys-after (keys cursor)
   "Keys strictly after CURSOR (nil = everything), lexicographic order —
@@ -224,7 +274,7 @@ transport is a dumb copy."
 processed; nil on first run), oldest first. The caller advances its
 cursor only after a batch fully persists — idempotency by batch-id
 covers the crash window in between."
-  (keys-after (courier-list transport +twins-prefix+) cursor))
+  (keys-after (courier-list transport (twins-prefix)) cursor))
 
 (defun fetch-twin-batch (transport key)
   "Fetch + decode one twin batch: (:contract-version _ :batch-id _

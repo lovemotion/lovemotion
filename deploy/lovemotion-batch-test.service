@@ -1,0 +1,26 @@
+[Unit]
+Description=LoveMotion courier batch — TEST LANE (twins/test -> lovemotion_lab -> matches/test)
+Documentation=file:///home/danny/development/lovemotion/COURIER.md
+# NOT a variant of lovemotion-batch.service. That unit is the PRODUCTION
+# lane: twins/v1 -> lovemotion_v0 -> matches/v1, whose matches HeyU
+# resolves to real users. It is disabled by Danny's decision and this unit
+# does not change that; the two share a bucket and a key and nothing else.
+#
+# lovemotion.batch:assert-lane refuses to run if LM_COURIER_LANE and
+# LM_DB_NAME disagree, so this unit cannot silently become the other one.
+
+[Service]
+Type=oneshot
+User=danny
+WorkingDirectory=/home/danny/development/lovemotion
+EnvironmentFile=/etc/lovemotion/batch-test.env
+ExecStart=/home/danny/development/lovemotion/deploy/courier-batch-test-run.sh
+# 1 GB box shared with nginx and Postgres.
+MemoryMax=800M
+CPUWeight=20
+IOWeight=20
+Nice=10
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

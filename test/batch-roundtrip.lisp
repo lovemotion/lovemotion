@@ -53,17 +53,23 @@
     (unwind-protect
          (progn
            (lovemotion.db:with-db (reset))
-           ;; Quiet courier: no drain, no run, nothing shipped.
+           ;; Quiet courier: no drain, no run, nothing shipped. :ship t
+           ;; on purpose — "nothing shipped" must hold because the
+           ;; courier was QUIET, not because shipping happened to be off.
            (let ((result (lovemotion.batch:courier-batch-run
-                          :transport transport)))
+                          :transport transport :ship t)))
              (check "quiet courier drains nothing" (getf result :drained) nil)
              (check "quiet courier runs nothing" (getf result :payload) nil)
              (check "quiet courier ships nothing"
                     (getf result :shipped-key) nil))
            ;; One batch in: drained, matched, shipped.
            (publish-batch transport lovemotion:*fixture-twins* 117 +t1+)
+           ;; :ship t is explicit because LM_COURIER_SHIP now defaults to
+           ;; OFF, and this case is specifically testing the ship path.
+           ;; The transport is a local DIRECTORY — "shipping" here writes
+           ;; a file to a temp dir and never touches the bucket.
            (let* ((result (lovemotion.batch:courier-batch-run
-                           :transport transport))
+                           :transport transport :ship t))
                   (payload (getf result :payload)))
              (check "one key drained" (length (getf result :drained)) 1)
              (check "pool-size = golden"
@@ -80,16 +86,21 @@
            ;; listed and the cursor moves past it, but nothing persists.
            (let ((count-before (axis-value-count)))
              (publish-batch transport lovemotion:*fixture-twins* 117 +t2+)
+             ;; No :ship — so this also asserts the kill-switch default:
+             ;; a run that drains and matches but ships nothing.
              (let ((result (lovemotion.batch:courier-batch-run
-                            :transport transport)))
+                            :transport transport :ship nil)))
                (check "re-upload is drained past"
                       (length (getf result :drained)) 1)
                (check "re-upload persists nothing"
-                      (axis-value-count) count-before)))
+                      (axis-value-count) count-before)
+               (check "ship nil drains and matches but ships nothing"
+                      (getf result :shipped-key) nil)))
            ;; Cursor is caught up: quiet again.
            (let ((result (lovemotion.batch:courier-batch-run
-                          :transport transport)))
-             (check "cursor caught up" (getf result :drained) nil)))
+                          :transport transport :ship nil)))
+             (check "cursor caught up" (getf result :drained) nil)
+             (check "lane reported in the result" (getf result :lane) "test")))
       (uiop:delete-directory-tree root :validate t
                                        :if-does-not-exist :ignore))
     (cond ((null *failures*)

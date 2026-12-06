@@ -91,6 +91,11 @@ deploy/cohort-diff.sh 600 1 attachment-v0  # what attachment v1 did
 deploy/cohort-diff.sh 600 1 k-2            # what raising k would do
 deploy/cohort-diff.sh                      # lists the scenarios
 
+# The test lane: HeyU <-> bucket <-> us, invented people only.
+sudo journalctl -u lovemotion-batch-test -n 20   # what the lane has done
+deploy/test-lane-seed.sh 40 1        # publish invented twins to twins/test/
+sudo systemctl start lovemotion-batch-test.service   # one tick by hand
+
 # The internal nightly run, by hand. Fresh population every day.
 deploy/watch-run.sh                  # 1000 twins, seed from today's date
 LM_WATCH_SEED=777 deploy/watch-run.sh  # reproduce a specific night
@@ -148,7 +153,50 @@ The golden test asserts `(lovemotion:run-matching lovemotion:*fixture-twins*)` i
 
 Missing data on either side never vetoes (same no-gating-on-noise spirit as the eligibility gate).
 
-## Nothing Can Ship (courier disarmed 2026-12-05)
+## Two Lanes (added 2026-12-06)
+The courier carries two independent conversations over one bucket and one
+key. `LM_COURIER_LANE` is a single knob; both prefixes derive from it.
+
+| lane | twins | matches | our DB | real people | timer |
+|------|-------|---------|--------|-------------|-------|
+| `v1` | `twins/v1/` | `matches/v1/` | `lovemotion_v0` | **yes** | `lovemotion-batch.timer` — **DISABLED** |
+| `test` | `twins/test/` | `matches/test/` | `lovemotion_lab` | no | `lovemotion-batch-test.timer` — **enabled, */15min** |
+
+**Lane and database are cross-checked; a mismatch is refused outright**
+(`lovemotion.batch:assert-lane`): the test lane may only ever touch a
+`_lab` database, the production lane never one. That guard is what makes
+an unattended test lane safe — without it, one wrong line in an env file
+drains invented people into the production pool, which is not a crash,
+not a corruption, invisible in every log, and unrecoverable (the `twins`
+FKs are NO ACTION by design). It caught `deploy/lab-dbtest.sh` on first
+contact: pinning the lab DB while leaving the lane at its `v1` default
+*is* a crossed lane.
+
+**Shipping needs a positive opt-in on either lane: `LM_COURIER_SHIP=1`.**
+Unset means drain + match + persist but write nothing. This is the
+kill-switch deferred on 12-05. **If the production timer is ever
+re-armed, `/etc/lovemotion/batch.env` needs `LM_COURIER_SHIP=1` or it
+will run and send nothing** — a deliberate failure direction, since a
+forgotten variable costs a shipment where the opposite costs an
+unintended one.
+
+One knob, not two prefix settings, on purpose: two can express
+`twins/test/` against `matches/v1/`. Lane names are allowlisted because
+a lane name reaches an object key. Guards tested in
+`test/lane.lisp` (`lovemotion/lane-test`, pure — safe in CI and on this
+box): 30 assertions incl. `prod_labs` refused by suffix, unset lane
+defaulting to **production** not test, and the kill-switch's accepted
+spellings.
+
+## Nothing Can Ship To REAL PEOPLE (courier disarmed 2026-12-05)
+**Scope note, 2026-12-06:** this section is about the **production lane**
+and is unchanged. The test lane above *does* write to the bucket, on a
+timer, by design — invented people to `matches/test/`, computed from
+`lovemotion_lab`. That is shipping in the mechanical sense and not in the
+sense that matters: nothing in it describes a real person, and
+`assert-lane` makes the prod-DB/test-prefix combination unrepresentable.
+The clean-room tools (`bench`, `cohort`, `cast`, `watch`, `harness`) still
+have no transport dependency at all and cannot write anywhere.
 HeyU **cannot connect to LoveMotion** and never could: no inbound path, no
 listening service but nginx (static site) and sshd, Postgres bound to
 127.0.0.1, the HTTP API retired 2026-07-12. The courier is a **drop box, not
@@ -586,6 +634,78 @@ arithmetically true and completely misleading. Check which denominator it
 was measured over.**
 
 6/6 across seeds 1, 42, 777 and 20261206.
+
+**THE TEST LANE IS LIVE 2026-12-06** (Danny: "can we resume the matching
+and the sending from heyu to lovemotion and back to heyu; I know we use
+buckets so it's not really sending and recieving but a shared drop
+location with timers that wake up to process data" — his description is
+exact, and it is the framing that made the answer easy). **Chosen: the
+test lane, invented people.** This is the thing he asked HeyU for weeks
+ago ("send us (test) data in our preferred handshake format in the bucket
+location, then on our scheduled times we could process and put back the
+data") and that CLAUDE.md had recorded as "deliberately NOT built ...
+unless Danny asks". He asked, twice.
+
+Built: `LM_COURIER_LANE` (one knob, both prefixes derived, allowlisted),
+`assert-lane` (lane x database cross-check), `LM_COURIER_SHIP` (the
+12-05 kill-switch, default OFF), `/etc/lovemotion/batch-test.env`,
+`deploy/lovemotion-batch-test.{service,timer}` (*/15min, the July
+integration cadence), `deploy/courier-batch-test-run.sh`, and
+`deploy/test-lane-seed.sh` — which publishes invented cohort twins to
+`twins/test/`, standing in for HeyU's shipper so the lane can be
+exercised before their side is wired. It is the ONE tool in the
+clean-room family that writes to the bucket, which is why it is named for
+the lane and refuses any other.
+
+**Verified end to end on the real bucket:** 40 invented twins to
+`twins/test/` → drained → matched in `lovemotion_lab` (40 twins, 255
+axis values, 1 run, 95 match_results) → shipped
+`matches/test/...msgpack`, 21,829 bytes, read back and decoded: contract
+1, real UUID run-id, both matrix versions stamped (conflict 2, attachment
+1), pool-size 39, 95 matches, **zero finding-less, zero over-cap, zero
+per-axis scores on the wire** (only `twin-a twin-b score findings`).
+`twins/v1/` and `matches/v1/` both **0 objects** afterwards, and the
+production DB still 0 twins with its cursor unmoved at batch-000028. The
+bucket lifecycle rule is `:prefix ""`, so test objects expire at 30 days
+like everything else.
+
+**AND THE LANE FOUND A REAL WIRE BUG ON ITS FIRST RUN — the most
+valuable thing here.** `twin->wire` and four sibling fields built their
+arrays with a bare `mapcar`/`loop collect`. In Lisp the empty list IS
+nil, and cl-messagepack writes nil as msgpack **nil (0xc0)**, not as an
+empty array (**0x90**) — so any array-valued field silently changed TYPE
+on the wire whenever it happened to be empty. Two live instances,
+measured:
+- **a payload with ZERO matches shipped `matches: nil`.** That is the
+  production wire HeyU reads. It never fired because every real run had
+  matches — but the coverage floor makes a zero-match run the EXPECTED
+  outcome on a cold-start pool (the July pool averaged ~2.5 axes/twin
+  against a 3-axis floor), so it was waiting for any resumption.
+- **a twin with no axis values shipped `axis-values: nil`**, which broke
+  our OWN decoder. That is how it surfaced.
+
+**Why five months of tests missed it, which is the lesson:** every
+golden fixture twin has axes and every golden payload has matches, so no
+golden *could* have caught it; the cohort generator deliberately includes
+a zero-coverage tier, but cohort twins had never gone through the
+**twin-batch** codec before — the harness's `:emit` writes the matches
+payload, not twin batches. The test lane was the first thing to push
+invented people through the inbound encoder. **A round trip with
+different INPUT SHAPES found what more assertions over the same shapes
+could not.** Same pattern as every other real discovery here.
+
+Fixed both directions: one `wire-array` helper on every array field
+(byte-identical for non-empty — verified `93 01 02 03` either way, and
+all four goldens plus `courier-roundtrip` pass unchanged), and the
+decoder now accepts nil as the empty array, because whether Elixir's
+encoder writes `[]` as 0x90 or nil is that encoder's business. Still
+strict about everything else: missing, or wrong-type, is still an error —
+the distinction is **empty-vs-absent** and only the former is forgiven.
+Regression guard in `test/courier-roundtrip.lisp`, **mutation-tested
+both ways** (reverting the encoder → caught; reverting the decoder's
+leniency → caught, via a hand-built wire map, because once the encoder is
+fixed our own round trip can no longer produce the shape). COURIER.md
+carries the rule as a contract point for Scout's side to check too.
 
 6. v2 pile (do NOT build now): hysteresis re-admit, Life Force composite, directional curiosity, `:cross` axis, axis-pair findings, pool sharding at scale (block pairs by dealbreaker compatibility before scoring; index is adapter-layer, a pure function of append-only axis_values, invalidated per twin at drain time, and provably equivalent to recomputation — CI asserts cold-cache run ≡ warm-cache run byte-for-byte. ANN prefilter stays a last resort behind all of that)
 

@@ -118,6 +118,15 @@
                 :components ((:file "batch"))))
   :in-order-to ((test-op (test-op "lovemotion/batch-test"))))
 
+(defsystem "lovemotion/lane-test"
+  :description "The courier lane guards: one lane knob, allowlisted; crossed lane/database combinations refused; the ship kill-switch off by default. Pure — no network, no database, no credentials, so it is safe in CI and safe on the production droplet."
+  :depends-on ("lovemotion/batch" "sb-posix")
+  :components ((:module "test"
+                :components ((:file "lane"))))
+  :perform (test-op (o c)
+             (unless (symbol-call :lovemotion.lane-test :lane-test)
+               (error "LANE-TEST FAILED — a crossed lane or the ship kill-switch is not being refused. Do not run the courier until this passes."))))
+
 (defsystem "lovemotion/batch-test"
   :description "Courier entrypoint against a live DB through the local transport — DESTRUCTIVE truncate (incl. courier state); run explicitly."
   :depends-on ("lovemotion/batch" "lovemotion/test")

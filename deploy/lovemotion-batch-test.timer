@@ -1,0 +1,16 @@
+[Unit]
+Description=LoveMotion courier batch, test lane — every 15 minutes
+
+[Timer]
+# 15 minutes, the cadence both sides used during July's integration: the
+# loop closes fast enough to feel like a conversation. The quiet path is
+# one bucket listing and an exit, so an idle tick is cheap.
+# Dial back to hourly (OnCalendar=hourly) once it is no longer being
+# actively worked with.
+OnCalendar=*:00/15
+Persistent=false
+RandomizedDelaySec=60
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
