@@ -21,7 +21,7 @@
 (defparameter +golden-payload+
   '(:contract-version 1
     :run-id "run-local-0"
-    :matrix-versions (:conflict-style 1 :attachment 1)
+    :matrix-versions (:conflict-style 2 :attachment 1)
     :pool-size 2
     :matches
     ((:twin-a "tw_alpha" :twin-b "tw_bravo" :score 0.7472222
@@ -32,8 +32,11 @@
        (:axis :conflict-style :code :asymmetric-pairing
         :detail (:direct-loud :calm-dissect) :severity :watch)))))
   "Blessed 2026-07-02; re-blessed 2026-12-01 for coverage pricing
-\(:prior-weight 1.0) and conflict-matrix v1, and 2026-12-05 for
-attachment-matrix v1.
+\(:prior-weight 1.0) and conflict-matrix v1, 2026-12-05 for
+attachment-matrix v1, and 2026-12-06 for conflict-matrix v2 — which
+changed ONLY the version stamp here: alpha x bravo is direct-loud x
+calm-dissect, already annotated :asymmetric-pairing in v1, and v2
+touches no score anywhere.
 
 THE 12-05 RE-BLESSING IS THIS PAYLOAD'S WHOLE POINT NOW. alpha is
 :secure and bravo is :anxious, so this is the fixture set's live
@@ -63,18 +66,32 @@ does not touch.")
 (defparameter +golden-payload-mixed+
   '(:contract-version 1
     :run-id "run-local-mixed-0"
-    :matrix-versions (:conflict-style 1 :attachment 1)
+    :matrix-versions (:conflict-style 2 :attachment 1)
     :pool-size 4
     :matches
     ((:twin-a "tw_delta" :twin-b "tw_echo" :score 0.7325581
       :findings
       ((:axis :humor :code :low-band :detail 0.25 :severity :attention)
-       (:axis :conflict-style :code :maintenance :detail 0.6
-        :severity :watch)))))
+       (:axis :conflict-style :code :surfacing-load
+        :detail (:slow-burn :calm-dissect) :severity :attention)))))
   "Blessed 2026-07-03; re-blessed 2026-07-12 (the pool product call:
 the gate ejects :ineligible, admits :unassessed), 2026-12-01 for
-coverage pricing, and 2026-12-05 for the COVERAGE FLOOR
-\(:min-shared-axes 3, Danny). Four matches became one.
+coverage pricing, 2026-12-05 for the COVERAGE FLOOR
+\(:min-shared-axes 3, Danny), and 2026-12-06 for conflict-matrix v2.
+Four matches became one.
+
+THE 12-06 RE-BLESSING IS THE ONLY ONE OF THE FOUR THAT CHANGED A
+PAYLOAD rather than just the version stamp, and this fixture turns out
+to be the live case for the mid-band ruling:
+
+  conflict-style  :maintenance 0.6  ->  :surfacing-load (:slow-burn :calm-dissect)
+                  :watch            ->  :attention
+
+delta x echo is slow-burn x calm-dissect, one of the three cells that
+scored at or above the low band while saying nothing. The score did not
+move — v2 moves none — but the finding went from routine upkeep to a
+named friction pattern, and the severity bump to :attention is why it
+now sorts beside the humor :low-band instead of below it.
 
 The 12-01 blessing recorded a defect it could not fix, and this
 blessing is its closure. Then:
@@ -118,7 +135,7 @@ coverage back here where it started.")
 (defparameter +golden-payload-dealbreakers+
   '(:contract-version 1
     :run-id "run-local-dealbreakers-0"
-    :matrix-versions (:conflict-style 1 :attachment 1)
+    :matrix-versions (:conflict-style 2 :attachment 1)
     :pool-size 4
     :matches
     ((:twin-a "tw_india" :twin-b "tw_kilo" :score 0.9111111
@@ -131,7 +148,10 @@ coverage back here where it started.")
       ((:axis :attachment :code :maintenance :detail 0.9 :severity :watch)
        (:axis :conflict-style :code :maintenance :detail 0.9
         :severity :watch)))))
-  "Blessed 2026-07-03; re-blessed 2026-12-01 for coverage pricing.
+  "Blessed 2026-07-03; re-blessed 2026-12-01 for coverage pricing and
+2026-12-06 for conflict-matrix v2 (version stamp only — all four twins
+are calm-dissect x calm-dissect at 0.90, a cell that stays
+deliberately mute because it has nothing to say).
 Stage-2 coverage: all four twins share identical scoring axes
 \(surviving pairs composite to (7.7 + 0.5) / (8.0 + 1.0) = 0.9111111),
 so the only signal is which pairs exist. Four of six pairs veto — hotel
@@ -145,7 +165,7 @@ bit-for-bit unchanged by both 2026-12-01 edits.")
 (defparameter +golden-payload-slow-burn+
   '(:contract-version 1
     :run-id "run-local-slow-burn-0"
-    :matrix-versions (:conflict-style 1 :attachment 1)
+    :matrix-versions (:conflict-style 2 :attachment 1)
     :pool-size 2
     :matches
     ((:twin-a "tw_lima" :twin-b "tw_mike" :score 0.8611111
@@ -154,7 +174,9 @@ bit-for-bit unchanged by both 2026-12-01 edits.")
         :detail (:slow-burn :slow-burn) :severity :attention)
        (:axis :attachment :code :maintenance :detail 0.9
         :severity :watch)))))
-  "Blessed 2026-12-01 with conflict-matrix v1. Pins the one cell v1
+  "Blessed 2026-12-01 with conflict-matrix v1; re-blessed 2026-12-06 for
+conflict-matrix v2 (version stamp only — slow-burn x slow-burn already
+carried :quiet-cold-war, and v2 moves no score). Pins the one cell v1
 changed, slow-burn x slow-burn 0.20 -> 0.60 (Danny's ruling that the
 HeyU bench is right about cole + dana).
 

@@ -145,6 +145,59 @@ with slow-burn x calm-dissect and still below direct-loud x direct-loud
 (0.70) — two people who both process slowly are tempo-matched and
 workable, while pairing either with a calm dissector is no worse.")
 
+(defparameter *conflict-matrix-v2*
+  '(((:direct-loud   . :direct-loud)   . (:score 0.70 :finding :no-de-escalator
+                                          :severity :watch))
+    ((:direct-loud   . :slow-burn)     . (:score 0.30))
+    ((:direct-loud   . :avoid-explode) . (:score 0.40))
+    ((:direct-loud   . :calm-dissect)  . (:score 0.80 :finding :asymmetric-pairing
+                                          :severity :watch))
+    ((:slow-burn     . :slow-burn)     . (:score 0.60 :finding :quiet-cold-war
+                                          :severity :attention))
+    ((:slow-burn     . :avoid-explode) . (:score 0.20))
+    ((:slow-burn     . :calm-dissect)  . (:score 0.60 :finding :surfacing-load
+                                          :severity :attention))
+    ((:avoid-explode . :avoid-explode) . (:score 0.15 :finding :mutual-detonation
+                                          :severity :structural))
+    ((:avoid-explode . :calm-dissect)  . (:score 0.50 :finding :repair-mismatch
+                                          :severity :attention))
+    ((:calm-dissect  . :calm-dissect)  . (:score 0.90)))
+  "v2, active 2026-12-06 (Danny ruled all three cells as proposed).
+EVERY SCORE IS IDENTICAL TO v1. This closes the mute mid band in
+:conflict-style, the half attachment v1 deliberately did not bundle —
+one matrix per ordinal decision.
+
+The three cells scored at or above :low-band-threshold while carrying no
+annotation, so they emitted nothing but the generic :maintenance a
+textbook-good pairing emits, and HeyU writes prose from codes:
+
+  direct-loud   x direct-loud  0.70 -> :no-de-escalator  :watch
+  slow-burn     x calm-dissect 0.60 -> :surfacing-load    :attention
+  avoid-explode x calm-dissect 0.50 -> :repair-mismatch   :attention
+
+Severity tracks the cell score, the gradient attachment v1 established:
+:watch at 0.70-0.80, :attention at 0.50-0.60, :structural at 0.15.
+:no-de-escalator is :watch because 0.70 is genuinely good — two loud
+processors let nothing accumulate — and what wants saying is only that
+neither of them is the brake. The two :attention cells are real friction
+patterns: one pair cannot START repair (nothing surfaces until late),
+the other cannot FINISH it (no shared way to close an incident).
+
+Measured before the ruling with cohort-diff (1000 twins, seed 1):
+ANNOTATION-ONLY — no pair moved, the matched set is identical, nobody
+is introduced who was not already. 18,969 matches of 83,648 (22.7%) are
+told something different; :maintenance falls 11,957. New codes fire
+:surfacing-load 10,083, :repair-mismatch 5,971, :no-de-escalator 2,915.
+Cost, which is real and was measured rather than assumed: the
+:max-findings cap of 4 now displaces 93 attachment annotations
+(:reassurance-load -34, :closeness-asymmetry -59) on pairs that already
+had four findings. Adding an annotation always displaces others at equal
+severity; that is the price of saying something and it was paid
+knowingly.
+
+v1 and v0 are retained above, never edited (iron rule). Rolling back is
+matrix-for plus the DB config pointer.")
+
 (defparameter *attachment-matrix-v0*
   '(((:secure       . :secure)       . (:score 0.90))
     ((:secure       . :anxious)      . (:score 0.65))
@@ -217,12 +270,41 @@ direct-loud 0.70, slow-burn x calm-dissect 0.60, avoid-explode x
 calm-dissect 0.50). Same gap, deliberately NOT bundled here: Danny
 ruled attachment only, one matrix per ordinal decision.")
 
-(defun matrix-for (axis-id)
+(defparameter *matrix-overrides* nil
+  "DIAGNOSTIC SEAM, nil in every shipping path. A plist axis-id -> matrix
+alist; when an axis has an entry, matrix-for returns it instead of the
+active matrix.
+
+This exists so a tool can ask \"what would the next matrix version do?\"
+without the four writes a real flip needs — see cohort-diff. It replaced
+a progv over the version-specific defparameters, which was a silent
+failure waiting to happen: the tool bound *conflict-matrix-v1* while
+matrix-for had moved on to v2, so overrides quietly did nothing and the
+diff reported no change. Binding by ROLE (active) rather than by VERSION
+survives every future flip.
+
+An override must use the same value ordering as the matrix it replaces
+(*conflict-order* / *attachment-order*), since cells are looked up
+through canonical-pair. Note that *matrix-versions* still stamps the
+live version when this is bound, so a payload built under an override
+carries a version number that is a lie. Harmless in a diff, which builds
+no payload for anybody; do not bind this anywhere near the courier.")
+
+(defun matrix-order (axis-id)
   (ecase axis-id
-    ;; Active pointer. v0 is retained above, never edited (iron rule);
-    ;; rolling back is this one line plus the DB config pointer.
-    (:conflict-style (values *conflict-matrix-v1* *conflict-order*))
-    (:attachment     (values *attachment-matrix-v1* *attachment-order*))))
+    (:conflict-style *conflict-order*)
+    (:attachment     *attachment-order*)))
+
+(defun matrix-for (axis-id)
+  (let ((override (getf *matrix-overrides* axis-id)))
+    (if override
+        (values override (matrix-order axis-id))
+        (ecase axis-id
+          ;; Active pointer. v0 and v1 are retained above, never edited
+          ;; (iron rule); rolling back is this one line plus the DB
+          ;; config pointer.
+          (:conflict-style (values *conflict-matrix-v2* *conflict-order*))
+          (:attachment     (values *attachment-matrix-v1* *attachment-order*))))))
 
 (defun matrix-cell (axis-id a b)
   "Cell plist (:score s [:finding code :severity sev]) for values A, B."
@@ -233,10 +315,14 @@ ruled attachment only, one matrix per ordinal decision.")
       (cdr cell))))
 
 (defparameter *matrix-versions*
-  '(:conflict-style 1 :attachment 1)
-  "Stamped into every payload. conflict-style v1 active 2026-12-01
-(slow-burn x slow-burn); attachment v1 active 2026-12-05 (two mid-band
-cell annotations, every score identical to v0).")
+  '(:conflict-style 2 :attachment 1)
+  "Stamped into every payload. conflict-style v2 active 2026-12-06
+(three mid-band cell annotations, every score identical to v1; v1 itself
+moved slow-burn x slow-burn on 2026-12-01); attachment v1 active
+2026-12-05 (two mid-band cell annotations, every score identical to v0).
+Both live matrices are now annotation-complete: no cell scores at or
+above :low-band-threshold while saying nothing (test/coverage.lisp
+asserts it).")
 
 ;;; ---------------------------------------------------------------------
 ;;; Stage 1 — eligibility gate (pool construction)

@@ -112,7 +112,7 @@ The golden test asserts `(lovemotion:run-matching lovemotion:*fixture-twins*)` i
 |---------|-----------|---------|--------|
 | `:chronotype` | scalar 0–1 | 1 − \|a−b\| | 1.0 |
 | `:home-vs-outside` | scalar 0–1 | 1 − \|a−b\| | 1.0 |
-| `:conflict-style` | categorical | matrix **v1** | 1.5 |
+| `:conflict-style` | categorical | matrix **v2** | 1.5 |
 | `:attachment` | categorical | matrix **v1** | 1.5 |
 | `:ambition` | scalar 0–1 | scalar-floor (< 0.30 → ×0.5) | 1.0 |
 | `:humor` | tag set | Jaccard — NOT embeddings | 1.0 |
@@ -374,8 +374,7 @@ point. It took `cohort-diff` reporting a `low-band` delta on an
 **annotation-only** matrix change — arithmetically impossible, since
 `low-band-findings` cannot see a matrix — to surface it. An instrument
 found what five assertion layers could not, which is the same pattern as
-every other real discovery here. **When a diff shows a number that cannot
-move, chase it; do not explain it.**
+every other real discovery here.
 Regression guard added: `prop-findings-count-is-exactly-the-cap` asserts
 `shipped = min(:max-findings, distinct annotated axes)`, since after
 dedupe every annotated axis contributes exactly one. Verified to fail on
@@ -392,6 +391,52 @@ and the sort cuts the highest-scoring axis. Clean figure on the fixed
 engine at 1000 twins: attachment v1 displaces **76** of 8,696
 `:asymmetric-pairing` annotations (0.9%), and `low-band` moves **+0** as
 it must.
+**CONFLICT-STYLE v2 — THE MUTE MID BAND CLOSED 2026-12-06** (Danny ruled
+all three cells as proposed). The other half of the 12-05 attachment
+ruling, deliberately unbundled then — one matrix per ordinal decision.
+EVERY SCORE IDENTICAL TO v1:
+
+  direct-loud   x direct-loud  0.70 -> `:no-de-escalator`  :watch
+  slow-burn     x calm-dissect 0.60 -> `:surfacing-load`    :attention
+  avoid-explode x calm-dissect 0.50 -> `:repair-mismatch`   :attention
+
+Severity tracks the cell score, the gradient attachment v1 set: `:watch`
+at 0.70–0.80, `:attention` at 0.50–0.60, `:structural` at 0.15.
+`:no-de-escalator` is `:watch` because 0.70 is genuinely good — two loud
+processors let nothing accumulate — and all that wants saying is that
+neither is the brake. The two `:attention` cells are real friction
+patterns, and the distinction is useful: one pair cannot START repair
+(nothing surfaces until late), the other cannot FINISH it (no shared way
+to close an incident).
+**Measured with cohort-diff BEFORE the ruling** (1000 twins, seed 1), so
+Danny ruled with the blast radius in hand rather than after: ANNOTATION-
+ONLY — no pair moved, matched set identical, nobody introduced who was
+not already. 18,969 of 83,648 matches (22.7%) told something different;
+`:maintenance` falls 11,957; new codes fire `:surfacing-load` 10,083,
+`:repair-mismatch` 5,971, `:no-de-escalator` 2,915. Measured cost: the
+`:max-findings` cap displaces 93 attachment annotations
+(`:reassurance-load` −34, `:closeness-asymmetry` −59). Paid knowingly.
+**BOTH LIVE MATRICES ARE NOW ANNOTATION-COMPLETE.** No cell scores at or
+above `:low-band-threshold` while saying nothing, bar the two top cells
+that genuinely have nothing to say (calm-dissect², secure²).
+`test/coverage.lisp`'s `*mute-open-ruling*` list is now EMPTY and
+asserts this every run, so a future version cannot quietly reintroduce a
+mute cell.
+**Four writes done + verified** (engine defparameter + DB pointer + DB
+cells + seed), prod and lab both, and verified the way the 12-04 lesson
+demands: `scripts/create-lab-db.sh --reset` rebuilt the lab from
+`schema.sql` + `seed-v0.sql` ALONE — pointer 2, v0/v1/v2 all retained,
+v2 carrying 6 annotated cells — then the full adapter path ran a
+146-twin pool with **replay bit-for-bit identical**. All four goldens
+consciously re-blessed: three were version-stamp only, and the MIXED one
+carried the single real payload change, since delta x echo turns out to
+be slow-burn x calm-dissect — `:maintenance 0.6 :watch` →
+`:surfacing-load (:slow-burn :calm-dissect) :attention`. Also updated
+`test/courier-roundtrip.lisp` (it pins the version on the wire) and
+grepped all of `test/` for stale constants, per the 12-05 lesson.
+Coverage layer now: **14/14 codes fired, 14 declared in FINDINGS.md, 0
+open rulings, 2 mute-by-design.** FINDINGS.md carries all three codes
+plus the forward-compat caveat rows for Scout.
 6. v2 pile (do NOT build now): hysteresis re-admit, Life Force composite, directional curiosity, `:cross` axis, axis-pair findings, pool sharding at scale (block pairs by dealbreaker compatibility before scoring; index is adapter-layer, a pure function of append-only axis_values, invalidated per twin at drain time, and provably equivalent to recomputation — CI asserts cold-cache run ≡ warm-cache run byte-for-byte. ANN prefilter stays a last resort behind all of that)
 
 ## Working Style

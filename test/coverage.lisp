@@ -62,15 +62,20 @@ generic maintenance schedule is the honest output. Silence here is a
 decision, not an oversight.")
 
 (defparameter *mute-open-ruling*
-  '((:conflict-style :direct-loud   :direct-loud)
-    (:conflict-style :slow-burn     :calm-dissect)
-    (:conflict-style :avoid-explode :calm-dissect))
-  "KNOWN-OPEN, awaiting Danny's ordinal ruling (one matrix per decision,
-so attachment v1 deliberately did not bundle these). Printed as open
-questions on every run rather than failing — the same convention the
-bench uses for :unruled cases. When conflict-style v2 lands, cells that
-get a code move off this list and any that stay mute move to
-*mute-by-design* with a reason.")
+  '()
+  "KNOWN-OPEN cells, awaiting an ordinal ruling: mute, at or above the
+low band, and not yet decided. Printed as open questions on every run
+rather than failing — the same convention the bench uses for :unruled
+cases.
+
+EMPTY as of 2026-12-06. It held the three :conflict-style cells
+(direct-loud x direct-loud 0.70, slow-burn x calm-dissect 0.60,
+avoid-explode x calm-dissect 0.50) until Danny ruled all three and
+conflict v2 annotated them. Both live matrices are now
+annotation-complete, so the only mute cells left are the two in
+*mute-by-design* that genuinely have nothing to say. Add to this list,
+never to *mute-by-design* by default, when a new matrix version
+introduces a cell whose dynamic has not been named yet.")
 
 ;;; ---------------------------------------------------------------------
 ;;; Pools

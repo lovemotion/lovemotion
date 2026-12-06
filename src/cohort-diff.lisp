@@ -99,6 +99,14 @@ plist. Populated below; `(scenario-names)' lists them.")
                (make-arm "conflict-style matrix v0 (pre 12-01)"
                          :matrices (list :conflict-style
                                          lovemotion::*conflict-matrix-v0*)))
+         ;; The other self-demonstrating arm: conflict v2 annotated three
+         ;; mid-band cells and moved no score, so diffing against v1 must
+         ;; report ANNOTATION-ONLY. If it ever reports a moved pair, the
+         ;; 12-06 ruling has been broken.
+         (cons "conflict-v1"
+               (make-arm "conflict-style matrix v1 (pre 12-06, codes only)"
+                         :matrices (list :conflict-style
+                                         lovemotion::*conflict-matrix-v1*)))
          ;; The self-demonstrating one: attachment v1 moved NO score, so
          ;; this arm must report zero score movement and a pile of
          ;; finding-code deltas. If it ever reports a moved pair, the
@@ -127,13 +135,14 @@ plist. Populated below; `(scenario-names)' lists them.")
 pair walk rather than calling run-matching, because the fates of pairs
 that DON'T match are half the answer and the payload does not carry
 them."
-  (let ((conflict (or (getf (arm-matrices arm) :conflict-style)
-                      lovemotion::*conflict-matrix-v1*))
-        (attachment (or (getf (arm-matrices arm) :attachment)
-                        lovemotion::*attachment-matrix-v1*)))
-    (progv (list 'lovemotion::*conflict-matrix-v1*
-                 'lovemotion::*attachment-matrix-v1*)
-           (list conflict attachment)
+  ;; Bind the engine's override seam, NOT the version-specific matrix
+  ;; defparameters. Binding by version was a silent failure: after the
+  ;; conflict v2 flip on 2026-12-06 this bound *conflict-matrix-v1* while
+  ;; matrix-for read v2, so every conflict override did nothing and the
+  ;; diff cheerfully reported "no change". Binding the active-matrix seam
+  ;; survives every future flip.
+  (let ((lovemotion::*matrix-overrides* (arm-matrices arm)))
+    (progn
       (let* ((config (arm-config arm))
              (floor-value (or (lovemotion::cfg config :min-shared-axes) 1))
              (matches (make-hash-table :test #'equal))

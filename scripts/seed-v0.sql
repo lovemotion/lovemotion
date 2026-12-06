@@ -74,6 +74,27 @@ INSERT INTO matrix_cells (axis_id, version, value_a, value_b, score, finding_cod
     ('conflict-style', 1, 'avoid-explode', 'calm-dissect',  0.50, NULL, NULL),
     ('conflict-style', 1, 'calm-dissect',  'calm-dissect',  0.90, NULL, NULL);
 
+-- conflict-style v2 — ACTIVE since 2026-12-06 (Danny ruled all three
+-- cells as proposed). EVERY SCORE IS IDENTICAL TO v1: this version
+-- closes the mute mid band in :conflict-style, the half attachment v1
+-- deliberately left for its own ruling. The three cells scored at or
+-- above low-band-threshold with no annotation, so they emitted only the
+-- generic 'maintenance' a textbook-good pairing emits. v1 and v0 are
+-- retained above, never edited. Measured annotation-only with
+-- cohort-diff before the ruling: no pair moved, matched set identical,
+-- 18,969 of 83,648 matches told something different at 1000 twins.
+INSERT INTO matrix_cells (axis_id, version, value_a, value_b, score, finding_code, severity) VALUES
+    ('conflict-style', 2, 'direct-loud',   'direct-loud',   0.70, 'no-de-escalator', 'watch'),
+    ('conflict-style', 2, 'direct-loud',   'slow-burn',     0.30, NULL, NULL),
+    ('conflict-style', 2, 'direct-loud',   'avoid-explode', 0.40, NULL, NULL),
+    ('conflict-style', 2, 'direct-loud',   'calm-dissect',  0.80, 'asymmetric-pairing', 'watch'),
+    ('conflict-style', 2, 'slow-burn',     'slow-burn',     0.60, 'quiet-cold-war', 'attention'),
+    ('conflict-style', 2, 'slow-burn',     'avoid-explode', 0.20, NULL, NULL),
+    ('conflict-style', 2, 'slow-burn',     'calm-dissect',  0.60, 'surfacing-load', 'attention'),
+    ('conflict-style', 2, 'avoid-explode', 'avoid-explode', 0.15, 'mutual-detonation', 'structural'),
+    ('conflict-style', 2, 'avoid-explode', 'calm-dissect',  0.50, 'repair-mismatch', 'attention'),
+    ('conflict-style', 2, 'calm-dissect',  'calm-dissect',  0.90, NULL, NULL);
+
 INSERT INTO config (key, value) VALUES
     ('schema-version',                 1),
     ('work-ethic-floor',               0.40),
@@ -108,5 +129,5 @@ INSERT INTO config (key, value) VALUES
     ('min-shared-axes',                3),
     -- Active matrix-version pointers: tuning = INSERT new version rows
     -- above + UPDATE these pointers (the one mutable thing here).
-    ('conflict-style-active-version',  1),   -- v1, see the cells above
+    ('conflict-style-active-version',  2),   -- v2, see the cells above
     ('attachment-active-version',      1);   -- v1, see the cells above

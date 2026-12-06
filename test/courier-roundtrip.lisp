@@ -31,10 +31,15 @@
     (check "contract-version" (gethash "contract-version" wire) 1)
     (check "run-id" (gethash "run-id" wire) "run-local-0")
     (check "pool-size" (gethash "pool-size" wire) 2)
-    ;; conflict-style v1 active since 2026-12-01 (slow-burn x slow-burn);
-    ;; attachment v1 since 2026-12-05 (mid-band cell annotations).
+    ;; conflict-style v2 active since 2026-12-06 (three mid-band cell
+    ;; annotations, no score moved; v1 had moved slow-burn x slow-burn on
+    ;; 2026-12-01); attachment v1 since 2026-12-05 (two mid-band cell
+    ;; annotations). This pin is why the courier test is part of the
+    ;; re-blessing checklist: on 2026-12-05 it was found still holding
+    ;; pre-12-01 constants, having failed unnoticed because nothing had
+    ;; been pushed since July. Grep ALL of test/ when re-blessing.
     (check "matrix-versions/conflict-style"
-           (gethash "conflict-style" (gethash "matrix-versions" wire)) 1)
+           (gethash "conflict-style" (gethash "matrix-versions" wire)) 2)
     (check "matrix-versions/attachment"
            (gethash "attachment" (gethash "matrix-versions" wire)) 1)
     (check "matches count" (length (gethash "matches" wire)) 1)
