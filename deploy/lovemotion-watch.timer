@@ -1,0 +1,13 @@
+[Unit]
+Description=Nightly internal watch (cast + a fresh cohort every night)
+
+[Timer]
+# 04:30 UTC — clear of the 03:15 courier slot (disabled, but keep the
+# separation obvious) and of the usual dist-upgrade window.
+OnCalendar=*-*-* 04:30:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target

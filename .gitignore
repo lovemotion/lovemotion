@@ -25,3 +25,4 @@ bench-cast.msgpack
 # bytes over invented people — reproducible from (size, seed), so
 # there is nothing here worth versioning.
 sim/
+watch/

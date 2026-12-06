@@ -48,6 +48,18 @@
              (unless (symbol-call :lovemotion.bench :bench-test)
                (error "BENCH-FAILED — the engine changed its mind about somebody; see the named cases above"))))
 
+(defsystem "lovemotion/cast"
+  :description "The standing cast: 24 invented people, named and coherent enough to form hypotheses about, with a roster that teaches the twin data model. Pure — no DB, no network, no transport, and not test users: nobody is recruited, compensated or invited."
+  :depends-on ("lovemotion")
+  :components ((:module "src"
+                :components ((:file "cast")))))
+
+(defsystem "lovemotion/watch"
+  :description "The internal nightly run: the standing cast plus a FRESH cohort each night (seed derived from the date), checked against population assertions — test layer 3. Pure — no DB, no network, no transport, no way to notify anybody. This is the matching path; lovemotion/batch is the shipping path."
+  :depends-on ("lovemotion" "lovemotion/cohort" "lovemotion/cast")
+  :components ((:module "src"
+                :components ((:file "watch")))))
+
 (defsystem "lovemotion/invariants"
   :description "The layers that never need re-blessing: metamorphic properties (the engine compared against itself under a controlled mutation) and coverage assertions (every active matrix cell, every finding code, every reject branch). Pure — cohort twins only, no DB, no network, no transport."
   :depends-on ("lovemotion" "lovemotion/cohort")

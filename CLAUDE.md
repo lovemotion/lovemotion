@@ -48,6 +48,14 @@ src/
                        configurations, reporting who moved. Config knobs AND
                        matrix contents (progv over the matrix defparameters),
                        named scenarios (deploy/cohort-diff.sh). Pure.
+  cast.lisp          — THE STANDING CAST: 24 named invented people, coherent
+                       enough to hold in your head and form hypotheses about,
+                       + 18 checked hypotheses and a roster that teaches the
+                       twin data model (deploy/cast-run.sh). Pure. NOT CI.
+  watch.lisp         — THE INTERNAL NIGHTLY RUN: cast + a FRESH cohort each
+                       night (seed from the date) against population
+                       assertions — test layer 3 (deploy/watch-run.sh,
+                       lovemotion-watch.timer 04:30 UTC). Pure. NOT CI.
   lab.lisp           — cohorts through the real Postgres path into
                        lovemotion_lab ONLY (name-suffix guard), incl. replay
                        verification (deploy/lab-run.sh)
@@ -82,6 +90,16 @@ deploy/cohort-diff.sh 1000 1 floor-1       # what the coverage floor did
 deploy/cohort-diff.sh 600 1 attachment-v0  # what attachment v1 did
 deploy/cohort-diff.sh 600 1 k-2            # what raising k would do
 deploy/cohort-diff.sh                      # lists the scenarios
+
+# The internal nightly run, by hand. Fresh population every day.
+deploy/watch-run.sh                  # 1000 twins, seed from today's date
+LM_WATCH_SEED=777 deploy/watch-run.sh  # reproduce a specific night
+sudo journalctl -u lovemotion-watch -n 20   # what the timer has been finding
+cat watch/log                        # one line per night, HELD or SURPRISED
+
+# 24 named invented people, with hypotheses. Internal, ships nothing.
+deploy/cast-run.sh                 # roster + matches + hypotheses, ~2s
+LM_CAST_ROSTER=0 deploy/cast-run.sh  # skip the roster
 
 # Populations: what the engine does to hundreds of invented people.
 deploy/cohort-report.sh 1000 1     # size, seed — pure, no DB, ~2.4s
@@ -222,7 +240,7 @@ The previous architecture (13-rule engine, pgvector ANN, hunchentoot HTTP API) l
 **ATTACHMENT v1 — THE MUTE MID BAND 2026-12-05** (Danny ruled: annotate, don't move scores; attachment only): the bench's two `:unruled` cases (`adam x beth_avoidant` 0.765, `adam_anxious x beth` 0.773) turned out not to be a scoring problem. Those cells were **MUTE** — above the 0.50 low-band threshold and carrying no annotation, so the only code they emitted was the generic `:maintenance/:watch` that a textbook secure×secure pair also emits. HeyU's prose layer writes from codes, so the most common attachment pairing in the pool was being described as routine upkeep. **attachment v1 adds two codes and moves NO score** (verified cell-for-cell against v0): secure×anxious 0.65 → `:reassurance-load`, secure×avoidant 0.60 → `:closeness-asymmetry`, both `:watch`. Severity now tracks the cell score — watch 0.60/0.65, attention 0.45, structural 0.20 — the gradient v0 lacked. **Why not lower the scores:** measured, both cells must fall to ≤0.50 to hold those pairs, against secure×disorganized at 0.45, which would say secure paired with anxious/avoidant/disorganized is all much the same work — erasing the matrix's ordinal structure and running against the literature direction (a secure partner buffers an insecure one). **No HeyU coordination needed:** FINDINGS.md makes unknown codes forward-compatible, so HeyU's prose layer renders generic severity-keyed prose until it learns them — exactly what ships today. Blast radius at 1000 twins: the new codes are the 3rd and 4th most common findings overall (11,423 and 8,812), and 310 of 1,726 introductions had been carrying an unannotated mid-band read. Base golden re-blessed (alpha secure × bravo anxious is the live case; attachment finding `:maintenance 0.65` → `:reassurance-load (:secure :anxious)`, score unmoved at 0.7472222); other three goldens changed only the version stamp. Courier test now pins both matrix versions AND the new finding on the wire — a categorical PAIR as `:detail` where a bare number used to be is the shape change HeyU's decoder must tolerate. Four writes done + fresh-DB verified. **STILL OPEN, deliberately unbundled:** the same mute mid band in `:conflict-style` — `direct-loud x direct-loud` 0.70, `slow-burn x calm-dissect` 0.60, `avoid-explode x calm-dissect` 0.50. One matrix per ordinal decision.
 **COVERAGE FLOOR 2026-12-05** (Danny: "raise k so two-axis pairs don't clear"): `:min-shared-axes 3` — a pair sharing fewer than 3 scored axes is **not a match at any score**, the original no-evidence guard (1) raised. **Raising k could not do this, and the attempt is the lesson:** prior shrinkage prices TOTAL EVIDENCE WEIGHT, so a pair agreeing *perfectly* on two light axes outscores cole+dana at every k through 2.0 (measured: 0.828 vs 0.771 at k=1.0, 0.744 vs 0.740 at k=2.0), and the k≥2.5 that finally separates them puts cole+dana at 0.727 — below the bar, so Danny's "good pair" ruling would be reversed. No (k, bar) combination separates them either, since the thin pair is higher at every k. Coverage is a structural question (how much must we KNOW?) and a score cannot carry it, so it is vetoed like a dealbreaker instead of priced. Counts AXES not weight — ordinal, and "known on three of seven" is a sentence about people; a weight floor is the v2 refinement. **Effects:** mixed golden consciously re-blessed 4 matches → 1 (`foxtrot x golf`, 0.777 on 2 axes, had been *clearing the 0.75 bar* — the 12-01 docstring had recorded exactly this as the unrepaired defect and named "a coverage floor" as the fix). Bench 18/18 with a new adversarial `duo_a x duo_b` case (2 axes, perfect, conf 0.95 → floor-rejected) that locks the rule in. At 1000 twins matches fall 242,497 → 83,648: **65% of all matches were 1–2 axis pairs**, and the cohort report now itemizes the floor's cost on its own line (158,849 pairs, 34.4%). CAVEAT worth remembering: the floor is right for a surveyed pool but silences a cold-start one — the real July pool averaged ~2.5 axes/twin, so a 3-axis floor would have matched almost nobody in it. Config written to seed + prod + lab; fresh-DB build verified.
 **STALE TEST FOUND 2026-12-05:** `test/courier-roundtrip.lisp` still asserted `score 0.778125` and `conflict-style 0` — pre-12-01 values missed in that re-blessing, so it had been failing since. Not caught by CI because **nothing has been pushed since 2026-07-12** (`origin/main` at `15fbd78`, 15 local commits ahead); CI runs on push, so it simply never ran. Lesson: when re-blessing a golden, grep all of `test/` for the old constants — `test/golden.lisp` is not the only place they live.
-**LAB + SYNTHETIC COHORTS 2026-12-05:** the bench answers "did the engine change its mind about anybody?"; cohorts answer "what does it do to a population?". `src/cohort.lisp` generates hundreds of invented twins from 6 archetypes × 4 coverage tiers, **deterministic from a seed alone** (explicit LCG, not CL:RANDOM — a surprising run travels as two numbers). Archetype centers are INVENTED, not measured: enough to ask whether ranking is sane, never evidence about real couples. `lovemotion_lab` (`scripts/create-lab-db.sh`) is a real peer of prod — same schema+seed, same role — so `src/lab.lisp` exercises the whole adapter: append-only writes, as-of read, frozen pool, stored results, **and replay verified bit-for-bit on a 192-twin pool** (previously only ever on 3 fixtures). Guard: everything that writes calls `assert-lab-db`, a name-SUFFIX check (`_lab`), so `prod_labs` is refused too. Measured on this box: 1000 twins = 461k pairs, 2.4s, 174MB; 2000 = 12.4s, 551MB and near the limit. **Findings at 1000 twins:** all finding codes fire (no dead vocabulary — 9 at the time of writing, **11** since attachment v1; now asserted, not observed, by the coverage layer); ~1.8–2.0% of matches clear the 0.75 bar at every size tried; mean score rises monotonically with coverage (1 axis 0.529 → 7 axes 0.589); and the k=1.0 property holds decisively — **103,483 single-axis pairs, max 0.716, ZERO over the bar.** OPEN QUESTION for Danny: 2-shared-axis pairs DO clear it (625 of 55,366, max 0.792) — is "known on 2 of 7, both excellent" enough to introduce two people? NOTE a naming subtlety: `run_twins` freezes the twins READ (pre-gate), while payload `:pool-size` counts post-gate survivors, so the two differ by the ejected count; that is correct, since eligibility is recomputed at replay and never stored.
+**LAB + SYNTHETIC COHORTS 2026-12-05:** the bench answers "did the engine change its mind about anybody?"; cohorts answer "what does it do to a population?". `src/cohort.lisp` generates hundreds of invented twins from 6 archetypes × 4 coverage tiers, **deterministic from a seed alone** (explicit LCG, not CL:RANDOM — a surprising run travels as two numbers). Archetype centers are INVENTED, not measured: enough to ask whether ranking is sane, never evidence about real couples. `lovemotion_lab` (`scripts/create-lab-db.sh`) is a real peer of prod — same schema+seed, same role — so `src/lab.lisp` exercises the whole adapter: append-only writes, as-of read, frozen pool, stored results, **and replay verified bit-for-bit on a 192-twin pool** (previously only ever on 3 fixtures). Guard: everything that writes calls `assert-lab-db`, a name-SUFFIX check (`_lab`), so `prod_labs` is refused too. Measured on this box: 1000 twins = 461k pairs, 2.4s, 174MB; 2000 = 12.4s, 551MB and near the limit. **Findings at 1000 twins:** all finding codes fire (no dead vocabulary — 9 at the time of writing, **11** since attachment v1; now asserted, not observed, by the coverage layer); ~1.8–2.0% of matches clear the 0.75 bar at every size tried (**PRE-COVERAGE-FLOOR — stale; see THE INTERNAL TIMER below. Post-floor it is ~4.2–5.2%, because the floor cut the DENOMINATOR by 65% and barely touched the numerator**); mean score rises monotonically with coverage (1 axis 0.529 → 7 axes 0.589); and the k=1.0 property holds decisively — **103,483 single-axis pairs, max 0.716, ZERO over the bar.** OPEN QUESTION for Danny: 2-shared-axis pairs DO clear it (625 of 55,366, max 0.792) — is "known on 2 of 7, both excellent" enough to introduce two people? NOTE a naming subtlety: `run_twins` freezes the twins READ (pre-gate), while payload `:pool-size` counts post-gate survivors, so the two differ by the ejected count; that is correct, since eligibility is recomputed at replay and never stored.
 **SCOREBOARD BROUGHT IN-HOUSE 2026-12-04:** the bench expectations used to exist only on the HeyU box in `mix heyu.matchbench`, so every tuning question meant scp the engine over → run it there → paste results back. No privacy reason for that (the cast is invented people with bench-key ids) — a filing accident. Now `test/bench.lisp`: the cast rebuilt as **readable Lisp** (two baselines, everyone else one field changed) + ordinal expectations over 17 named cases + structural invariants, verified to reproduce HeyU's msgpack cast score-for-score. **17/17 green** incl. cole+dana at 0.771, so Danny's two rulings are confirmed on this box with no round trip. Expectations are VERDICTS not decimals — a knob moving a score 0.01 needs no re-blessing, a knob moving a *person* fails loudly. CI runs it (pure, ~1s). Two cases flagged `:unruled` (assert current behavior, print as open questions, don't fail): `adam x beth_avoidant` 0.765 and `adam_anxious x beth` 0.773 — one mediocre attachment cell carried over the bar by six strong axes; attachment is still literature-seeded v0. HeyU's reveal gate is MIRRORED in `*heyu-reveal-model*` (`:min-score 0.75` + a *model* of `substantial?/2`) — declared, labeled non-authoritative, so that coupling lives in a file instead of Danny's head. `beth_far` turns out to be `beth` byte-for-byte: she tests HeyU's DISTANCE filter, and we have no location axis, so on this side she only proves the boundary holds. `bench-cast.msgpack` + `*bench-cast-labels*` are still used for decoding real courier batches, not for testing.
 **SEED/CI FIX 2026-12-04:** the 2026-12-01 matrix flip was applied to the prod DB BY HAND only — `scripts/seed-v0.sql` still seeded `conflict-style-active-version 0` and held no v1 cells, so any fresh DB (CI's throwaway Postgres, or a new deployment) would fail the version tripwire on every run and refuse to match. Seed now carries conflict-style v1 (10 cells, v0 retained) + pointer 1 + the `prior-weight`/`prior` knobs (so k is tunable without an engine deploy, like every other knob); prod got the missing v1 `matrix_cells` rows and the two config rows. Verified by building a throwaway DB exactly as CI does (`psql -U lovemotion -f schema.sql -f seed-v0.sql`) and passing the tripwire. **Lesson for future matrix flips: pointer + cells + seed, or fresh DBs break.**
 **SIMULATED HANDOFF 2026-12-05** (Danny asked whether to wire HeyU and
@@ -437,6 +455,138 @@ grepped all of `test/` for stale constants, per the 12-05 lesson.
 Coverage layer now: **14/14 codes fired, 14 declared in FINDINGS.md, 0
 open rulings, 2 mute-by-design.** FINDINGS.md carries all three codes
 plus the forward-compat caveat rows for Scout.
+**THE STANDING CAST 2026-12-06** (Danny: "I want to turn matching back on.
+I would like to spin up say 24 test/fake users that we can use to simulate
+and test our hypotheses"). **Record the reframing, because it corrects this
+file:** what made him suspend matching was being nagged to bring in REAL
+users and to send matches to test users he does not have. His argument is
+sequencing, not hesitancy — human testers need compensation, nobody tests
+for free, and the order is solid beta → invite people → then testers have
+real people to interact with and the app is not riddled with bugs, because
+"people have a LOW TOLLERENCE for software bugs." So: **invented people are
+the test population, permanently, and that is not a workaround.** Do not
+read "turn matching back on" as a step toward launch; he said in the same
+breath "Keep everything internal."
+
+`src/cast.lisp` + `deploy/cast-run.sh`: 24 named people in four tiers
+(core 13, gate 2, partial 5, thin 4). Fills the gap between the bench
+(19 probes, named for what they TEST) and cohorts (hundreds of anonymous
+twins, good for statistics, impossible to have an opinion about): a
+population small enough to argue about by name. Pure — transitive closure
+verified as `lovemotion` + `lovemotion/cast` and nothing else, so it has
+no transport, no DB, no network, and **no capability to notify anybody**.
+Sexual axes deliberately absent (same precedent as `cohort.lisp`).
+**Deliberately NOT in CI**: it is an instrument, not a gate, and putting it
+there would add a fifth re-blessing bill — the trap the properties/coverage
+layers exist to avoid. Non-zero exit on a surprise is a prompt to argue.
+
+**18 hypotheses, 18 held** — but two were wrong when written, and the
+corrections are the value:
+- `Ines x Greta -> :repair-mismatch` was unreachable: Ines drinks socially,
+  Greta's boundary is `:none-acceptable`, so the pair is **vetoed at stage 2
+  and never scored**. To test a matrix CELL you need a pair that survives
+  the dealbreakers. Re-aimed at `Marcus x Jonah`.
+- `Ines` veto count guessed at 6; measured 8. Numbers in that file are
+  measured, not predicted — the claim is the sentence, not the integer.
+
+**What the cast says about the engine** (23 in pool, 1 ejected, 253 pairs):
+137 matched, 28 vetoed, 77 below the coverage floor, 11 share no axis.
+**Only 4 pairs clear the 0.75 bar.** First written here as "1.6%, the same
+band as the cohort's 1.8-2.0%" and **that was the denominator mistake this
+very session warns about, made one entry earlier**: 1.6% is 4/253 *pairs*,
+while the cohort figure is a share of *matches*, and the cohort figure was
+itself pre-floor. Measured consistently: **4 of 137 matches = 2.9%**,
+against the cohort's post-floor 4.2-5.2%. Same order, cast somewhat lower
+on a 137-match sample — still mild corroboration the bar is roughly right,
+but a weaker claim than the tidy one. **Always restate a rate with its
+denominator attached.** All 14 finding
+codes fire. **The most consequential single field in the cast is Greta's
+`:none-acceptable` substance boundary: it vetoes her against 12 of 23 —
+over half the pool, and no score anywhere can touch it.** Worth keeping in
+mind when weighing axes: a dealbreaker outranks all seven of them.
+**`Cleo x Tomas` 0.753 is the no-gating-on-noise rule paying out in a
+name:** she is `:unassessed` (work-ethic 0.20 at confidence 0.40) yet well
+covered on 7 axes, so she is correctly matchable and correctly revealed.
+**GAP, stated rather than silently filled:** the cast has nobody who is
+weakly known THROUGHOUT, which is the twin the 12-02 `substantial?/2`
+caveat is actually about. Adding one would need a 25th person, so it is
+noted here instead of invented unasked.
+
+**THE INTERNAL TIMER 2026-12-06** (Danny: "Can we turn the timer/scheduler
+back on or do we need more house cleaning" → "yes build the internal
+timer"). **The answer that matters: the courier timer is the SHIPPING path,
+not the matching path, and no amount of house cleaning makes it the latter.**
+`lovemotion-batch.timer` does nothing at all unless HeyU writes to
+`twins/v1/`, and the moment they do it matches against the production DB and
+ships to `matches/v1/` unattended. There is no setting of it that means
+"matching runs, internally." Re-arming it today would also be *inert for the
+wrong reason* — inert because HeyU is off, the 30-day lifecycle emptied the
+bucket, and nobody holding the shared (still-unrotated) key writes an
+object. That is the weak guarantee the disable exists to replace.
+
+So the matching path got its own timer. **`lovemotion-watch.timer` is
+enabled and running, 04:30 UTC daily** (`deploy/lovemotion-watch.{service,
+timer}`, installed; `deploy/watch-run.sh`; reports to gitignored `watch/`,
+60 nights kept, one line per night in `watch/log`). Measured under systemd:
+**2.3s wall, 120 MB peak** against a `MemoryMax=800M` cap, `Nice=10` — it
+shares the box politely. Sources **no** environment file at all: no DB
+password, no Spaces key, nothing. Closure verified as `lovemotion`,
+`/cohort`, `/cast`, `/watch` — **no transport, no db, no batch**, so it
+cannot ship and cannot notify anybody. `lovemotion-batch.timer` confirmed
+still `disabled`/`inactive` after the install.
+
+**WHY A FRESH SEED EVERY NIGHT, which is the design idea worth keeping:**
+the engine is a deterministic pure function and the cast is fixed, so
+re-running identical inputs nightly would produce identical bytes forever —
+a cron job proving the disk still spins. Instead the cohort seed is derived
+from the DATE, so each night matches a thousand people who have never
+existed. That makes the timer an **explorer of the input space**, not a
+regression canary: over a month it is thirty independent attempts to
+falsify the population claims. A surprising night travels as one integer
+(`LM_WATCH_SEED=<n>` reproduces it exactly), which is the payoff for
+cohort.lisp using an explicit LCG instead of CL:RANDOM.
+
+This is **test layer 3**, advised 2026-12-05 and left unbuilt: the cohort
+report's PROSE promoted to tripwires. Six checks: no single-axis pair
+reaches the bar (the k=1.0 property); better-covered pairs outscore thin
+ones; no match below the coverage floor; every match ships 1–4 findings;
+bar-clear rate in a band; no dead finding vocabulary. **NOT in CI on
+purpose** — CI must be fast and never flaky, and an explorer over fresh
+random populations is neither. A surprise writes a report to argue with.
+
+**MUTATION-TESTED, the only reason to trust it** (6 mutations, 6 caught,
+control clean): floor→1, k=0, k=4, low-band→0.95 all caught. One
+SURVIVED and the fix is the lesson: `:max-findings 40` went undetected
+because the check compared each match against the *live config's own* cap —
+**self-referential, so raising the knob raises the bound**. That matters
+here specifically because `config` is a live DB table (`:prior-weight` and
+`:prior` already live in it), so a knob can move in production with no
+engine deploy. Now pinned to the **FINDINGS.md wire contract (1–4)**
+instead of the config, and the mutation is caught.
+
+**TWO OF THE SIX CHECKS WERE MIS-SPECIFIED WHEN WRITTEN, and the
+corrections are worth more than the checks:**
+1. *Monotonicity.* Written as strict adjacent-bucket monotonicity; failed
+   on 2 of 3 seeds at 1000 twins. The 12-05 prose it came from ("1 axis
+   0.529 → 7 axes 0.589") is an **endpoint** claim over the full 1–7 range,
+   measured **before the coverage floor existed**. With the floor only
+   buckets 3–7 survive — the narrow top of that range, where adjacent means
+   differ by 0.001–0.002, i.e. noise. Now asserts the TREND across the
+   surviving range. Margins measured: 0.0154 / 0.0150 / 0.0211.
+2. *Bar-clear rate.* Calibrated against **a stale number**. Measured on one
+   cohort (1000, seed 1) at two floors: floor 1 → **242,497** matched,
+   **4,181** over bar (**1.72%**); floor 3 → **83,648** matched, **3,556**
+   over bar (**4.25%**). The numerator barely moved; the denominator fell
+   65%. And **4,181 − 3,556 = 625**, exactly the recorded "625 of 55,366"
+   two-axis pairs the floor removed — independent arithmetic confirming the
+   two are the same measurement. So the long-standing "~1.8–2.0%" is a
+   **pre-floor** statistic; post-floor is ~4.2–5.2%. Fixed in place above.
+**Generalizable: a figure recorded before a structural change may still be
+arithmetically true and completely misleading. Check which denominator it
+was measured over.**
+
+6/6 across seeds 1, 42, 777 and 20261206.
+
 6. v2 pile (do NOT build now): hysteresis re-admit, Life Force composite, directional curiosity, `:cross` axis, axis-pair findings, pool sharding at scale (block pairs by dealbreaker compatibility before scoring; index is adapter-layer, a pure function of append-only axis_values, invalidated per twin at drain time, and provably equivalent to recomputation — CI asserts cold-cache run ≡ warm-cache run byte-for-byte. ANN prefilter stays a last resort behind all of that)
 
 ## Working Style

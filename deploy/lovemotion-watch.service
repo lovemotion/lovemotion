@@ -1,0 +1,25 @@
+[Unit]
+Description=LoveMotion internal watch — matching exercised over invented people
+Documentation=file:///home/danny/development/lovemotion/src/watch.lisp
+# NOTE: deliberately unrelated to lovemotion-batch.service. That one is the
+# SHIPPING path (drains twins/v1, matches against the production DB, writes
+# matches/v1) and is disabled by Danny's decision. This one is the MATCHING
+# path: its system closure is lovemotion + /cohort + /cast, so it has no
+# transport, no DB and no network, and cannot notify anybody.
+
+[Service]
+Type=oneshot
+User=danny
+WorkingDirectory=/home/danny/development/lovemotion
+ExecStart=/home/danny/development/lovemotion/deploy/watch-run.sh
+# No EnvironmentFile on purpose: no credentials are needed or wanted.
+# 1 GB box shared with nginx and Postgres — cap it rather than risk the OOM
+# killer picking a different victim.
+MemoryMax=800M
+CPUWeight=20
+IOWeight=20
+Nice=10
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target
