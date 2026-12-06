@@ -18,4 +18,10 @@ Environment=HOME=/home/danny
 WorkingDirectory=/home/danny/development/lovemotion
 ExecStart=/home/danny/development/lovemotion/deploy/courier-batch-run.sh
 TimeoutStartSec=30min
+# 1 GB box shared with nginx and Postgres. At a 15-minute cadence this
+# runs 96 times a day, so cap it rather than let the OOM killer choose a
+# different victim.
+MemoryMax=800M
+CPUWeight=20
+IOWeight=20
 Nice=10

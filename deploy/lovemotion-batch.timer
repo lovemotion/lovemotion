@@ -1,44 +1,39 @@
-# DISARMED 2026-12-05 (Danny). This timer is installed but
-# `systemctl disable --now`d on the droplet. It is the ONLY scheduled
-# path on this box that can write to the courier bucket: the run it
-# starts drains twins/v1, matches against the PRODUCTION database, and
-# SHIPS the payload to matches/v1 with no human in the loop.
+# RE-ARMED 2026-12-06 (Danny's call, after resolving the invitation/send
+# path in HeyU). This is the PRODUCTION lane: the run it starts drains
+# twins/v1, matches against the PRODUCTION database, and ships the
+# payload to matches/v1 with no human in the loop. HeyU resolves those
+# matches to real users.
 #
-# Matching being "paused" was only ever a property of HeyU's shipper
-# being switched off. Anything appearing in twins/v1 — their
-# production shipper, a dev environment pointed at the real bucket,
-# anyone holding the shared Spaces key — would have become shipped
-# matches on the next tick. Nothing goes out until Danny says so, so
-# the timer is off rather than merely quiet.
+# Two things now gate it, where before 2026-12-05 there was only this
+# timer's enabled/disabled state:
+#   - LM_COURIER_SHIP must be 1 in /etc/lovemotion/batch.env, or the run
+#     drains and matches but writes nothing.
+#   - lovemotion.batch:assert-lane refuses the v1 lane against any `_lab'
+#     database, so this unit cannot be pointed at the lab by accident.
 #
-# To re-arm, deliberately:
-#   sudo systemctl enable --now lovemotion-batch.timer
-# Before re-arming, consider the ship kill-switch (LM_COURIER_SHIP=0)
-# so that shipping requires a positive opt-in rather than an un-armed
-# timer. See CLAUDE.md.
-
-# /etc/systemd/system/lovemotion-batch.timer
-#
-# Courier batch cadence: nightly/off-hours, 03:15 UTC (HeyU drops
-# ~02:00Z when its shipper is live) — the production setting, restored
-# 2026-11-30 with matching paused (last inbound batch 2026-10-10) and
-# go-live integration settled. The cursor handshake is pull-based, so
-# cadence is each side's private choice, and a quiet poll is a cheap
-# no-op (drained 0 -> run skipped). For the next integration push, the
-# 15-min dev cadence (2026-07-12 .. 2026-11-30) was:
-#
-#   OnCalendar=*:00/15
-#   RandomizedDelaySec=30
-#
-# Persistent=true replays a missed run after downtime.
+# To stand it down again:
+#   sudo systemctl disable --now lovemotion-batch.timer
+# Or, to keep matching while stopping only the send, set
+# LM_COURIER_SHIP=0 in /etc/lovemotion/batch.env — no unit change needed.
 
 [Unit]
-Description=LoveMotion courier batch (nightly, 03:15 UTC)
+Description=LoveMotion courier batch (production lane, every 15 min)
 
 [Timer]
-OnCalendar=*-*-* 03:15:00 UTC
-RandomizedDelaySec=5m
-Persistent=true
+# 15 minutes, matching HeyU's shipper cadence, so the loop closes inside
+# half an hour the way it did during July's integration. The quiet path
+# is one bucket listing and an exit.
+# Previous cadence, kept for reference: OnCalendar=*-*-* 03:15:00 UTC
+OnCalendar=*:00/15
+# Persistent=false at this cadence on purpose: a 15-minute job has
+# nothing to catch up on after downtime — the next tick is minutes away,
+# and the cursor makes a skipped window a no-op rather than a loss.
+# Persistent=true would fire a redundant run at every boot.
+Persistent=false
+# Short jitter so we are not listing the bucket at the same instant HeyU
+# writes to it. 5m was fine nightly; it is a third of the period here.
+RandomizedDelaySec=60
+AccuracySec=30s
 
 [Install]
 WantedBy=timers.target

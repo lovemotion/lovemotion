@@ -209,9 +209,23 @@ backtrace put the live pair into journalctl once (2026-07-12)."
   "Configuration enters through the environment (COURIER.md) — domain
 code never sees it."
   (flet ((env (name)
-           (or (uiop:getenv name)
-               (error "~a is not set — see COURIER.md for the required ~
-                       LM_SPACES_* environment" name))))
+           ;; BLANK is as bad as MISSING, and the bare (or (getenv) ...)
+           ;; check only caught the latter. An empty LM_SPACES_SECRET
+           ;; sails through here and surfaces much later as zs3's
+           ;; "SignatureDoesNotMatch" followed by UNSUPPORTED-CREDENTIALS
+           ;; — which says nothing about the actual cause. Measured on
+           ;; 2026-12-06 03:35:49Z: a production batch failed exactly
+           ;; that way while /etc/lovemotion/batch.env was mid-edit, and
+           ;; the error named neither the file nor the variable.
+           (let ((value (uiop:getenv name)))
+             (when (or (null value) (zerop (length (string-trim " " value))))
+               (error "~a is ~:[not set~;empty~] — see COURIER.md for the ~
+                       required LM_SPACES_* environment. On the droplet ~
+                       these come from /etc/lovemotion/batch.env via the ~
+                       service unit; a blank line there fails here rather ~
+                       than as a signature mismatch later."
+                      name value))
+             value)))
     (make-spaces-transport :bucket (env "LM_SPACES_BUCKET")
                            :endpoint (env "LM_SPACES_ENDPOINT")
                            :region (env "LM_SPACES_REGION")

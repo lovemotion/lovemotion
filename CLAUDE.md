@@ -91,6 +91,10 @@ deploy/cohort-diff.sh 600 1 attachment-v0  # what attachment v1 did
 deploy/cohort-diff.sh 600 1 k-2            # what raising k would do
 deploy/cohort-diff.sh                      # lists the scenarios
 
+# Is the production loop running? (one line per 15-min tick)
+cat courier/log
+sudo journalctl -u lovemotion-batch -n 50     # detail + backtraces
+
 # The test lane: HeyU <-> bucket <-> us, invented people only.
 sudo journalctl -u lovemotion-batch-test -n 20   # what the lane has done
 deploy/test-lane-seed.sh 40 1        # publish invented twins to twins/test/
@@ -159,8 +163,8 @@ key. `LM_COURIER_LANE` is a single knob; both prefixes derive from it.
 
 | lane | twins | matches | our DB | real people | timer |
 |------|-------|---------|--------|-------------|-------|
-| `v1` | `twins/v1/` | `matches/v1/` | `lovemotion_v0` | **yes** | `lovemotion-batch.timer` — **DISABLED** |
-| `test` | `twins/test/` | `matches/test/` | `lovemotion_lab` | no | `lovemotion-batch-test.timer` — **enabled, */15min** |
+| `v1` | `twins/v1/` | `matches/v1/` | `lovemotion_v0` | **yes** | `lovemotion-batch.timer` — **ARMED 2026-12-06, */15min** |
+| `test` | `twins/test/` | `matches/test/` | `lovemotion_lab` | no | `lovemotion-batch-test.timer` — stood down 12-06, one command to return |
 
 **Lane and database are cross-checked; a mismatch is refused outright**
 (`lovemotion.batch:assert-lane`): the test lane may only ever touch a
@@ -188,48 +192,82 @@ box): 30 assertions incl. `prod_labs` refused by suffix, unset lane
 defaulting to **production** not test, and the kill-switch's accepted
 spellings.
 
-## Nothing Can Ship To REAL PEOPLE (courier disarmed 2026-12-05)
-**Scope note, 2026-12-06:** this section is about the **production lane**
-and is unchanged. The test lane above *does* write to the bucket, on a
-timer, by design — invented people to `matches/test/`, computed from
-`lovemotion_lab`. That is shipping in the mechanical sense and not in the
-sense that matters: nothing in it describes a real person, and
-`assert-lane` makes the prod-DB/test-prefix combination unrepresentable.
-The clean-room tools (`bench`, `cohort`, `cast`, `watch`, `harness`) still
-have no transport dependency at all and cannot write anywhere.
-HeyU **cannot connect to LoveMotion** and never could: no inbound path, no
-listening service but nginx (static site) and sshd, Postgres bound to
-127.0.0.1, the HTTP API retired 2026-07-12. The courier is a **drop box, not
-a connection** — HeyU writes objects to `twins/v1/`, we poll; we write
-`matches/v1/`, they poll. Neither side reaches the other.
+## The Production Lane Is Live Again (re-armed 2026-12-06)
+**Danny's call, and he had resolved his own precondition first:** he said
+on 12-06 "it is disabled until I can work with you to NOT SEND
+invitations", then "I think I have everything resolved in HeyU, it should
+be scheduled to run every 15 minutes." The invitation/send path is a
+**HeyU** concern — LoveMotion has no email, SMTP, SMS or notification
+code at all (grepped 12-06: zero hits) and could not acquire one without
+a new dependency.
 
-**The outbound path is now switched off**, not merely quiet:
-`lovemotion-batch.timer` is `disable --now`'d on the droplet (it is the only
-scheduled job on the box that can write to the bucket; cron is empty). Until
-2026-12-05 it was enabled and would have drained any arriving twins, matched
-them against the **production** DB, and shipped to `matches/v1/` unattended.
-"Paused" had been a property of HeyU's shipper being off, not of our config —
-a HeyU dev environment pointed at the real bucket, or anyone holding the
-shared Spaces key, would have triggered a real shipment.
+Current state, verified 2026-12-06 ~03:50Z:
+- `lovemotion-batch.timer` **enabled**, `OnCalendar=*:00/15`,
+  `Persistent=false` (a 15-min job has nothing to catch up on; the cursor
+  makes a skipped window a no-op), `RandomizedDelaySec=60` so we are not
+  listing the bucket at the instant HeyU writes it. `MemoryMax=800M`.
+- `/etc/lovemotion/batch.env` carries `LM_COURIER_SHIP=1` — **Danny added
+  this himself at 03:36:32Z.** Without it the timer runs and sends
+  nothing, which is the deliberate failure direction.
+- `lovemotion-batch-test.timer` **stood down** (redundant once the real
+  loop runs, and two 15-min SBCL jobs contend on a 1 GB box). Units stay
+  installed: `sudo systemctl enable --now lovemotion-batch-test.timer`.
+- `deploy/courier-batch-run.sh` now appends one line per tick to
+  gitignored `courier/log`, so "is the loop running?" is `cat courier/log`
+  and not a journalctl incantation. The journal still gets everything
+  verbatim including backtraces — that is how the 11-16 Spaces failure
+  was diagnosed, so the rewrite captures stdout to a temp file and
+  `cat`s it rather than swallowing it.
 
-Re-arming is `sudo systemctl enable --now lovemotion-batch.timer` and is
-**Danny's call alone**. Preferred before that: a ship kill-switch
-(`LM_COURIER_SHIP=0`, `courier-batch-run :ship nil`) so the batch can drain
-and match while shipping needs a positive opt-in — an un-armed timer is a
-weaker guarantee than a disabled ship step. Not built yet; Danny chose
-disable-now and deferred it.
+**HEYU'S PIPE IS LIVE AGAIN:** `twins/v1/20261206T032913Z-batch-000029
+.msgpack` landed 03:29:13Z, the first since batch-000028 on 2026-10-10.
 
-None of the clean-room tools could ever ship: `bench`, `cohort`, `harness`
-and `lab` have no `lovemotion/transport` dependency.
+**What happened on the first real round trip, in order, because it is
+instructive:**
+1. 03:29:13Z HeyU ships batch-000029.
+2. 03:35:18Z Danny runs the batch by hand: `drained 1, ship OFF`. **The
+   kill-switch did its job on first contact with real data** — the batch
+   drained and matched and sent nothing, because `LM_COURIER_SHIP` was
+   not yet set.
+3. 03:35:49Z a second invocation fails: `SignatureDoesNotMatch` then
+   `ZS3::UNSUPPORTED-CREDENTIALS` — the env file was mid-edit. **Now
+   hardened:** `make-spaces-transport-from-env` only checked for MISSING
+   variables, so a blank one sailed through and surfaced much later as a
+   signature mismatch naming neither the file nor the variable. It now
+   rejects empty and whitespace-only values by name (verified for all
+   five).
+4. 03:36:32Z Danny adds `LM_COURIER_SHIP=1`.
+5. 03:36:35Z a run **ships `matches/v1/20261206T033635Z-47656789-...`** —
+   the first real production payload since 2026-07-12.
+6. 03:45/03:46Z the armed timer ticks: `drained 0` (cursor caught up).
 
-That holds even though `harness-run :emit` now **writes real matches/v1
-bytes** to a local file (the simulated handoff, see Next Action #5).
-**Serializing is not shipping.** `lovemotion/courier` is the codec,
-`lovemotion/transport` is the network, and the harness depends on the
-first and not the second — so it can produce a perfectly shippable
-object and has no code path to put it anywhere. Re-verify that with the
-transitive system graph, not by reading one `:depends-on` line, if you
-ever add a dependency to `lovemotion/harness`.
+**AND THAT FIRST PAYLOAD IS THE WHOLE ARGUMENT FOR THE TEST LANE.**
+Decoded from the bucket: 130 bytes, `pool-size 1`, **`matches` = 0, and
+the matches field byte is `0x90` — an empty ARRAY.** The pool holds one
+twin, so zero matches is the only correct answer. Until 02:58:56Z that
+same payload would have carried `matches: nil` (`0xc0`), because of the
+bug the test lane surfaced 38 minutes earlier. **The fix shipped in the
+very first production payload it could possibly have affected.** Had the
+lane not been built first, HeyU's first message back after five months
+would have been malformed.
+
+**WHAT TO EXPECT NEXT, so a quiet pipe is not read as breakage:** the
+production pool was purged on 12-02 (R16) and now holds 1 twin. With
+`:min-shared-axes 3`, **a cold-start pool produces few or no matches for
+a while** — the old July pool averaged ~2.5 axes/twin against a 3-axis
+floor, which is the caveat recorded under COVERAGE FLOOR. So HeyU should
+expect well-formed EMPTY match payloads until twins accumulate coverage.
+That is the floor working, not a fault.
+
+**NOT VERIFIABLE FROM THIS BOX:** whether HeyU actually suppresses
+invitations/notifications now. That is Danny's stated precondition and it
+lives entirely on their side; nothing here can check it. Also still
+unverified there: `@min_score 0.75` in `Heyu.LoveMotion.Reveal`, and
+whether `substantial?/2` counts only confident axes.
+
+The clean-room tools (`bench`, `cohort`, `cast`, `watch`, `harness`)
+still have **no transport dependency at all** and cannot write anywhere —
+that guarantee is unchanged and is structural, not policy.
 
 ## Going Live Is Not A Goal
 **Nobody is invited until Danny says so, and that is not on any schedule.**
