@@ -28,6 +28,30 @@
 (defun kw-name (keyword)
   (string-downcase (symbol-name keyword)))
 
+(defun wire-array (list)
+  "A list destined for a msgpack ARRAY field.
+
+Why this exists: cl-messagepack writes Lisp NIL as msgpack **nil**
+(0xc0), not as an empty array (0x90) — and in Lisp the empty list IS
+NIL, so every `(loop ... collect ...)' and `mapcar' that happens to
+produce nothing silently changes the field's TYPE on the wire. A reader
+that does the obvious thing in its own language then gets nil where its
+schema promised a list.
+
+Measured before this existed: a match payload with zero matches shipped
+`matches: nil`, and a twin with no axis values shipped
+`axis-values: nil`. The second one broke our OWN decoder, which is how
+it was found; the first one was live on the production wire and would
+have reached HeyU on any run that produced no matches. Those were never
+hypothetical — the coverage floor makes a zero-match run the EXPECTED
+outcome on a cold-start pool (CLAUDE.md: the real July pool averaged
+~2.5 axes/twin against a 3-axis floor).
+
+Coercing to a vector is byte-identical for every non-empty list, so
+this changes nothing except the empty case. Every array-valued field
+goes through here; none should be built with a bare mapcar."
+  (coerce list 'vector))
+
 (defun wire-map (&rest keys-and-values)
   (let ((table (make-hash-table :test #'equal)))
     (loop for (key value) on keys-and-values by #'cddr
@@ -40,7 +64,7 @@ or list of keywords)."
   (etypecase detail
     (real detail)
     (keyword (kw-name detail))
-    (cons (mapcar #'kw-name detail))))
+    (cons (wire-array (mapcar #'kw-name detail)))))
 
 (defun finding->wire (finding)
   (wire-map "axis"     (kw-name (getf finding :axis))
@@ -52,7 +76,8 @@ or list of keywords)."
   (wire-map "twin-a"   (getf match :twin-a)
             "twin-b"   (getf match :twin-b)
             "score"    (getf match :score)
-            "findings" (mapcar #'finding->wire (getf match :findings))))
+            "findings" (wire-array
+                        (mapcar #'finding->wire (getf match :findings)))))
 
 (defun matrix-versions->wire (versions)
   (apply #'wire-map
@@ -65,8 +90,9 @@ or list of keywords)."
             "matrix-versions"  (matrix-versions->wire
                                 (getf payload :matrix-versions))
             "pool-size"        (getf payload :pool-size)
-            "matches"          (mapcar #'match->wire
-                                       (getf payload :matches))))
+            "matches"          (wire-array
+                                (mapcar #'match->wire
+                                        (getf payload :matches)))))
 
 (defun payload->bytes (payload)
   "Engine payload plist -> MessagePack octets. This is what crosses the
@@ -130,7 +156,7 @@ the wire."
     (boolean (cons "categorical" (if value "true" "false")))
     (real (cons "scalar" (coerce value 'single-float)))
     (keyword (cons "categorical" (kw-name value)))
-    (cons (cons "tagset" (mapcar #'kw-name value)))
+    (cons (cons "tagset" (wire-array (mapcar #'kw-name value))))
     (t (error "unencodable axis value: ~s" value))))
 
 (defun axis-value->wire (av)
@@ -148,9 +174,10 @@ the wire."
 (defun twin->wire (twin)
   (wire-map "id" (lovemotion:twin-id twin)
             "axis-values"
-            (loop for av being the hash-values
-                    of (lovemotion:twin-axis-values twin)
-                  collect (axis-value->wire av))))
+            (wire-array
+             (loop for av being the hash-values
+                     of (lovemotion:twin-axis-values twin)
+                   collect (axis-value->wire av)))))
 
 (defun twins->bytes (twins &key batch-id generated-at)
   "Twin structs -> MessagePack twin-batch octets (COURIER.md wire shape).
@@ -162,7 +189,7 @@ is the consumer's idempotency key, so it must never be invented here."
    (wire-map "contract-version" 1
              "batch-id"         batch-id
              "generated-at"     (- generated-at +epoch-offset+)
-             "twins"            (mapcar #'twin->wire twins))))
+             "twins"            (wire-array (mapcar #'twin->wire twins)))))
 
 (defun require-field (map key)
   (unless (hash-table-p map)
@@ -214,10 +241,22 @@ come back as booleans."
                               (format nil "~a observed-at" axis)))))
 
 (defun require-array (map key)
+  "An array-valued field, with NIL accepted as the EMPTY array.
+
+Deliberately lenient about exactly one thing. The producer on the other
+side is Elixir, and whether a language's msgpack encoder writes an empty
+list as 0x90 or as nil is an implementation detail of that encoder, not
+a statement about the data — so rejecting nil here would make the air
+gap brittle for no gain. Our own encoder was guilty of it too (see
+`wire-array'), which is how this was found.
+
+Still strict about everything else: a MISSING field, or a field holding
+a string or a number where an array belongs, is still an error. The
+distinction is empty-vs-absent, and only the former is forgiven."
   (let ((value (require-field map key)))
-    (unless (vectorp value)
-      (decode-error "~s: expected an array, got ~s" key value))
-    value))
+    (cond ((null value) #())
+          ((vectorp value) value)
+          (t (decode-error "~s: expected an array, got ~s" key value)))))
 
 (defun wire->twin (map)
   (let ((twin (lovemotion:make-twin :id (require-field map "id"))))
