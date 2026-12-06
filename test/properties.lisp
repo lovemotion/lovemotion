@@ -414,6 +414,42 @@ loses its arguments."
                            label (getf f :code) (getf f :severity)
                            (getf g :code) (getf g :severity)))))))))
 
+(defproperty prop-findings-count-is-exactly-the-cap (seed)
+  "a match ships min(:max-findings, annotatable axes) findings — no silent drops"
+  ;; THE REGRESSION GUARD for the 2026-12-06 bug. generate-findings used
+  ;; to compute its cap as (length merged) AFTER destructively sorting
+  ;; `merged', so the variable under-reported and findings :max-findings
+  ;; would have allowed were silently dropped. The old invariant
+  ;; ("between :min-findings and :max-findings") could not see it,
+  ;; because dropping 4 to 3 stays inside the contract.
+  ;;
+  ;; The exact count is derivable: every axis that produces ANY finding
+  ;; contributes exactly one after dedupe, so the answer is the number of
+  ;; distinct annotated axes, capped. Anything less is a dropped finding.
+  (let* ((config lovemotion:*default-config*)
+         (max-f (lovemotion::cfg config :max-findings)))
+    (dolist (pair (sample-pairs (cohort seed) *pair-sample*))
+      (let ((a (car pair)) (b (cdr pair)))
+        (when (lovemotion::pair-compatible-p a b)
+          (multiple-value-bind (score axis-scores)
+              (lovemotion:score-pair a b config)
+            (declare (ignore score))
+            (when (>= (length axis-scores)
+                      (or (lovemotion::cfg config :min-shared-axes) 1))
+              (let* ((raw (append (lovemotion::matrix-findings a b axis-scores)
+                                  (lovemotion::low-band-findings axis-scores
+                                                                 config)
+                                  (lovemotion::maintenance-findings axis-scores)))
+                     (axes (remove-duplicates
+                            (mapcar (lambda (f) (getf f :axis)) raw)))
+                     (expected (min max-f (length axes)))
+                     (got (length (lovemotion::generate-findings
+                                   a b axis-scores config))))
+                (unless (= got expected)
+                  (fail "seed ~d ~a x ~a: ships ~d findings, expected ~d (~d annotated axes, cap ~d)"
+                        seed (lovemotion:twin-id a) (lovemotion:twin-id b)
+                        got expected (length axes) max-f))))))))))
+
 (defproperty prop-payload-shape (seed)
   "the payload carries exactly the contract's keys, no more"
   ;; The air gap's cheapest guard. Per-axis scores never cross the
@@ -474,6 +510,7 @@ loses its arguments."
     prop-pair-ordering
     prop-matches-sorted
     prop-findings-well-formed
+    prop-findings-count-is-exactly-the-cap
     prop-payload-shape
     prop-perfect-pair-beats-thin-pair))
 

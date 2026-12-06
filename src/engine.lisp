@@ -447,16 +447,32 @@ sort by severity desc then axis score asc, cap at :max-findings."
                      (severity-rank (getf (cdr existing) :severity)))
               (setf (cdr existing) f))
             (push (cons axis-id f) per-axis))))
-    (let ((merged (mapcar #'cdr per-axis)))
-      (subseq (sort merged
-                    (lambda (f g)
-                      (let ((sf (severity-rank (getf f :severity)))
-                            (sg (severity-rank (getf g :severity))))
-                        (if (/= sf sg)
-                            (> sf sg)
-                            (< (or (cdr (assoc (getf f :axis) axis-scores)) 1.0)
-                               (or (cdr (assoc (getf g :axis) axis-scores)) 1.0))))))
-              0 (min (cfg config :max-findings) (length merged))))))
+    (let* ((merged (mapcar #'cdr per-axis))
+           ;; CL:SORT is DESTRUCTIVE on lists. After it runs, `merged' no
+           ;; longer points at the head of the sorted list — it points at
+           ;; wherever its own first cons ended up — so (length merged)
+           ;; UNDER-REPORTS and the cap below silently drops findings that
+           ;; :max-findings would have allowed. Bind the sorted list and
+           ;; measure THAT.
+           ;;
+           ;; This was wrong from the v0 pivot (23ac63b) until 2026-12-06,
+           ;; which means it was live for the 21 matches HeyU ingested on
+           ;; 2026-07-12. Nothing caught it because the damage stays inside
+           ;; the contract: the count never fell below 1, so every match
+           ;; still shipped a non-blank maintenance schedule, and the result
+           ;; was deterministic, so all four goldens were stable and
+           ;; reproducibly wrong. It took cohort-diff showing an
+           ;; annotation-only matrix change moving :low-band counts, which
+           ;; is arithmetically impossible, to surface it.
+           (sorted (sort merged
+                         (lambda (f g)
+                           (let ((sf (severity-rank (getf f :severity)))
+                                 (sg (severity-rank (getf g :severity))))
+                             (if (/= sf sg)
+                                 (> sf sg)
+                                 (< (or (cdr (assoc (getf f :axis) axis-scores)) 1.0)
+                                    (or (cdr (assoc (getf g :axis) axis-scores)) 1.0))))))))
+      (subseq sorted 0 (min (cfg config :max-findings) (length sorted))))))
 
 ;;; ---------------------------------------------------------------------
 ;;; The pipeline — one pure function, twin-set -> payload

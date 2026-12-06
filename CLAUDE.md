@@ -353,18 +353,45 @@ gaining 158,849 matches). `conflict-v0` shows the 12-01 flip created 15
 introductions at 600 twins. `k-2` prevents 1,144 of 1,295 introductions
 (88%) while leaving every finding code untouched — shrinkage moves the
 composite, not per-axis scores.
-**NEW FINDING, from the tool's first real use:** attachment v1 was ruled
-"annotate, move no score", and that is true of SCORES — but it is not
-true that nothing else changed. Annotating a cell ADDS a finding, and
-`:max-findings` is a hard cap of 4: matches hitting the cap went 316 → 592
-at 400 twins. The sort is severity desc then axis score ASC, so among
-equal-severity findings the cap truncates the HIGHEST-scoring axis —
-and `:asymmetric-pairing`'s cell is 0.80. Net effect: **attachment v1
-silently pushed 9 conflict-style annotations off the wire** (1409 → 1400,
-0.6%). Small, probably fine, nobody could see it before. Generalizable:
-**under a hard findings cap, adding an annotation DISPLACES other
-annotations at equal severity.** Worth re-checking whenever a matrix
-gains codes — conflict-style v2 will do exactly this again.
+**THE FINDINGS CAP WAS SILENTLY DROPPING FINDINGS — fixed 2026-12-06.**
+`generate-findings` computed its cap as
+`(min :max-findings (length merged))` where `merged` had just been passed
+to `CL:SORT`. **Sort is destructive on lists**: afterward `merged` points
+at wherever its own first cons landed, not the head, so `(length merged)`
+under-reports and the `subseq` dropped findings `:max-findings` would have
+allowed. Measured: a pair with 4 annotated axes shipping 3, and one
+shipping **2 of 4**. Fix is to bind the sorted list and measure that.
+**Wrong since the v0 pivot (23ac63b), so it was live for the 21 matches
+HeyU ingested 2026-07-12.**
+**Why nothing caught it for five months, which is the lesson:** the damage
+stayed inside the contract. The count never fell below 1, so every match
+still shipped a non-blank schedule and the bench invariant
+(`:min-findings <= n <= :max-findings`) was satisfied; it was
+deterministic, so all four goldens were stable and *reproducibly wrong*;
+and the goldens' fixtures are 2–4 twins that never produce enough
+findings for the cap to bind, so they **could not** have caught it at any
+point. It took `cohort-diff` reporting a `low-band` delta on an
+**annotation-only** matrix change — arithmetically impossible, since
+`low-band-findings` cannot see a matrix — to surface it. An instrument
+found what five assertion layers could not, which is the same pattern as
+every other real discovery here. **When a diff shows a number that cannot
+move, chase it; do not explain it.**
+Regression guard added: `prop-findings-count-is-exactly-the-cap` asserts
+`shipped = min(:max-findings, distinct annotated axes)`, since after
+dedupe every annotated axis contributes exactly one. Verified to fail on
+the reverted fix. Properties now 15. Population effect of the fix at 1000
+twins: +653 findings restored over 83,648 matches (~0.3%), concentrated
+entirely on the most-annotated pairs — it was dropping findings *exactly
+where there was most to say*.
+**CORRECTION to the 12-05 entry below:** the "attachment v1 pushed 9
+`:asymmetric-pairing` annotations off the wire" figure was measured on
+the buggy engine and is not trustworthy, and the `low-band +32` in that
+same run was the impossible delta that led here. The *mechanism* stands —
+under a hard cap, adding an annotation displaces others at equal severity,
+and the sort cuts the highest-scoring axis. Clean figure on the fixed
+engine at 1000 twins: attachment v1 displaces **76** of 8,696
+`:asymmetric-pairing` annotations (0.9%), and `low-band` moves **+0** as
+it must.
 6. v2 pile (do NOT build now): hysteresis re-admit, Life Force composite, directional curiosity, `:cross` axis, axis-pair findings, pool sharding at scale (block pairs by dealbreaker compatibility before scoring; index is adapter-layer, a pure function of append-only axis_values, invalidated per twin at drain time, and provably equivalent to recomputation — CI asserts cold-cache run ≡ warm-cache run byte-for-byte. ANN prefilter stays a last resort behind all of that)
 
 ## Working Style
